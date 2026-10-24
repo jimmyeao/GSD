@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   plainSpeech, parseChatRequest, pickVoiceAgent, runVoiceTurn, HeadlessSocket,
-  handleAssistantCompletion, completionBody, UNSUPPORTED_REPLY, parseToolRequest, runToolTurn, toolCallBody,
+  handleAssistantCompletion, completionBody, UNSUPPORTED_REPLY, parseToolRequest, runToolTurn, toolCallBody, createSentenceStreamer,
 } from '../src/agents/voiceAssistant.js';
 
 const anon = { id: 0 };
@@ -141,11 +141,26 @@ describe('handleAssistantCompletion', () => {
   });
   it('streams SSE chunks ending in [DONE] when stream is requested', async () => {
     const res = fakeRes();
-    await handleAssistantCompletion({ body: { model: 'alice-assistant', stream: true, messages: [{ role: 'user', content: 'tell me a fact' }] } }, res, deps);
+    const streamCompletion = async function* () { yield 'Hello'; yield ' there.'; };
+    await handleAssistantCompletion({ body: { model: 'alice-assistant', stream: true, messages: [{ role: 'user', content: 'tell me a fact' }] } }, res, { ...deps, streamCompletion });
     assert.equal(res.headers['Content-Type'], 'text/event-stream');
     const joined = res.chunks.join('');
-    assert.match(joined, /"content":"Hello there\."/);
+    assert.match(joined, /"content":"Hello there\. "/);
     assert.ok(joined.endsWith('data: [DONE]\n\n'));
+  });
+  it('sends each finished sentence as its own SSE chunk, before the model is done', async () => {
+    const res = fakeRes();
+    let seenAtSecondSentence = 0;
+    const streamCompletion = async function* () {
+      yield 'The kitchen lights are on. ';
+      seenAtSecondSentence = res.chunks.filter(c => /"content":"The kitchen/.test(c)).length;
+      yield 'The hall is off';
+      yield ' as well. Goodbye';
+    };
+    await handleAssistantCompletion({ body: { model: 'alice-assistant', stream: true, messages: [{ role: 'user', content: 'tell me a fact' }] } }, res, { ...deps, streamCompletion });
+    const contents = res.chunks.join('').split('\n\n').filter(l => l.startsWith('data: {')).map(l => JSON.parse(l.slice(6)).choices[0].delta.content).filter(Boolean);
+    assert.deepEqual(contents, ['The kitchen lights are on. ', 'The hall is off as well. ', 'Goodbye ']);
+    assert.equal(seenAtSecondSentence, 1);
   });
   it('400s on a bad body', async () => {
     const res = fakeRes();
@@ -192,6 +207,16 @@ describe('parseToolRequest', () => {
   it('drops tool messages with no tool_call_id', () => {
     const r = parseToolRequest({ tools: HA_TOOLS, messages: [{ role: 'user', content: 'x' }, { role: 'tool', content: 'orphan' }] });
     assert.equal(r.messages.length, 1);
+  });
+});
+
+describe('createSentenceStreamer', () => {
+  it('emits whole sentences, flattening markdown, and keeps decimals together', () => {
+    const out = [];
+    const s = createSentenceStreamer(t => out.push(t));
+    s.push('It is **sunny** and 3.5 degrees'); s.push(' today. Wrap up warm! See ');
+    s.push('https://x.io/a for more'); s.end();
+    assert.deepEqual(out, ['It is sunny and 3.5 degrees today. ', 'Wrap up warm! ', 'See for more ']);
   });
 });
 

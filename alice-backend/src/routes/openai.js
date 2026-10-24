@@ -40,7 +40,7 @@ import { ensureComfyRunning, freeComfyMemory } from '../comfyManager.js';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { textToSpeech } from '../services/ttsService.js';
+import { textToSpeech, textToSpeechPieces } from '../services/ttsService.js';
 import { ASSISTANT_MODEL, handleAssistantCompletion } from '../agents/voiceAssistant.js';
 
 const router = Router();
@@ -142,7 +142,7 @@ const FFMPEG = process.env.FFMPEG_PATH || (existsSync(LOCAL_FFMPEG) ? LOCAL_FFMP
 
 function wavToMp3(wav) {
   return new Promise((resolve, reject) => {
-    const ff = spawn(FFMPEG, ['-v', 'error', '-i', 'pipe:0', '-f', 'mp3', '-b:a', '128k', 'pipe:1']);
+    const ff = spawn(FFMPEG, ['-v', 'error', '-i', 'pipe:0', '-f', 'mp3', '-b:a', '128k', '-write_xing', '0', '-id3v2_version', '0', 'pipe:1']);
     const out = [];
     ff.stdout.on('data', d => out.push(d));
     ff.on('error', reject);
@@ -166,9 +166,30 @@ router.post('/audio/speech', async (req, res) => {
   if (!['wav', 'mp3'].includes(response_format)) {
     return res.status(400).json({ error: { message: 'response_format must be "wav" or "mp3"', type: 'invalid_request_error' } });
   }
+  const ttsOpts = { speed: Number.isFinite(speed) ? speed : undefined };
+  if (response_format === 'mp3') {
+    // Send each piece as soon as it is rendered. Header-free MP3 frames join cleanly,
+    // so the client (Home Assistant) can start playing after the first piece.
+    let sent = false, closed = false;
+    res.on('close', () => { closed = true; });
+    try {
+      for await (const wav of textToSpeechPieces(input, ttsOpts)) {
+        if (closed) return;
+        const mp3 = await wavToMp3(wav);
+        if (!sent) { res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' }); sent = true; }
+        res.write(mp3);
+      }
+      if (!sent) return res.status(502).json({ error: { message: 'speech synthesis produced no audio', type: 'api_error' } });
+      return res.end();
+    } catch (err) {
+      console.error('[v1/audio/speech] error:', err.message);
+      if (!sent) return res.status(502).json({ error: { message: 'speech synthesis failed', type: 'api_error' } });
+      return res.end(); // truncated mid-reply: nothing more to say to the client
+    }
+  }
   try {
-    const wav = await textToSpeech(input, { speed: Number.isFinite(speed) ? speed : undefined });
-    const audio = response_format === 'mp3' ? await wavToMp3(wav) : wav;
+    const wav = await textToSpeech(input, ttsOpts);
+    const audio = wav;
     res.set('Content-Type', response_format === 'mp3' ? 'audio/mpeg' : 'audio/wav');
     res.set('Cache-Control', 'no-store');
     res.send(audio);

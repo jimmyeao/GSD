@@ -43,17 +43,30 @@ def comfy_free():
 def unload():
     if state["model"] is not None:
         state["model"] = None
+        caches.clear()
         gc.collect()
         import torch
         torch.cuda.empty_cache()
         print("[voxcpm] unloaded", flush=True)
+
+caches = {}  # voice -> VoxCPM prompt cache (reference clip encoded once, not per call)
+
+def synth(m, text, voice):
+    ref = os.path.join(REFS, voice)
+    if voice not in caches:
+        caches[voice] = m.tts_model.build_prompt_cache(
+            prompt_text=open(ref + ".txt").read().strip(), prompt_wav_path=ref + ".wav", reference_wav_path=ref + ".wav")
+    wav, _, _ = m.tts_model.generate_with_prompt_cache(
+        target_text=re.sub(r"\s+", " ", text.replace("\n", " ")), prompt_cache=caches[voice], min_len=2, max_len=800,
+        inference_timesteps=10, cfg_value=2.0, retry_badcase=True, retry_badcase_max_times=3, retry_badcase_ratio_threshold=6.0)
+    return wav.squeeze(0).cpu().numpy()
 
 def ensure_model():
     if state["model"] is None:
         comfy_free()
         from voxcpm import VoxCPM
         t = time.time()
-        state["model"] = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+        state["model"] = VoxCPM.from_pretrained(os.environ.get("VOXCPM_MODEL", "openbmb/VoxCPM2"), load_denoiser=False)
         print(f"[voxcpm] loaded in {time.time()-t:.1f}s", flush=True)
     return state["model"]
 
@@ -107,10 +120,8 @@ class H(BaseHTTPRequestHandler):
                 return self._json(503, {"error": "gpu busy (ComfyUI job running)"})
             try:
                 m = ensure_model()
-                ref = os.path.join(REFS, voice)
                 t = time.time()
-                wav = m.generate(text=text, prompt_wav_path=ref + ".wav", prompt_text=open(ref + ".txt").read().strip(),
-                                 reference_wav_path=ref + ".wav", cfg_value=2.0, inference_timesteps=10)
+                wav = synth(m, text, voice)
                 state["last"] = time.time()
                 buf = io.BytesIO(); sf.write(buf, wav, m.tts_model.sample_rate, format="WAV"); data = buf.getvalue()
                 print(f"[voxcpm] {voice} {len(text)} chars in {time.time()-t:.1f}s", flush=True)

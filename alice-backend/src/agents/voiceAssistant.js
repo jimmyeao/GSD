@@ -30,7 +30,7 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { db } from '../db.js';
-import { complete, completeWithTools, LLMUnavailableError } from './llmClient.js';
+import { complete, completeWithTools, streamCompletion, LLMUnavailableError } from './llmClient.js';
 import { AGENT_REGISTRY } from './registry.js';
 import { routeByKeyword } from '../router.js';
 import { getMemoryContext } from '../memory.js';
@@ -50,6 +50,7 @@ export const UNSUPPORTED_REPLY = "That one needs the Alice screen, so I can't do
 
 const VOICE_RULES = `Your reply is spoken aloud by a voice, so write for the ear: plain flowing sentences only.
 No markdown, lists, headings, tables, code blocks or URLs. Keep it to one to three short sentences unless asked for more.
+Open with a short first sentence (under ten words) so speech can start quickly.
 Use UK English. If you do not know something, say so briefly.`;
 
 let inFlight = 0;
@@ -67,6 +68,27 @@ export function plainSpeech(text) {
     .replace(/\s*\n+\s*/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+/**
+ * Cuts streamed model text into whole spoken sentences. HA's TTS only starts
+ * speaking early if text arrives gradually, so each finished sentence is
+ * flattened with plainSpeech and handed on at once.
+ */
+export function createSentenceStreamer(emit) {
+  let buf = '';
+  const send = (raw) => { const t = plainSpeech(raw); if (t) emit(`${t} `); };
+  return {
+    push(chunk) {
+      buf += chunk;
+      let m;
+      while ((m = buf.match(/^([\s\S]{8,}?[.!?]["')\]]*)\s+/))) { // needs trailing space: "3.5" stays whole
+        buf = buf.slice(m[0].length);
+        send(m[1]);
+      }
+    },
+    end() { const rest = buf; buf = ''; send(rest); },
+  };
 }
 
 const partsToText = (c) =>
@@ -99,9 +121,9 @@ export function pickVoiceAgent(content, history = []) {
 
 /** Minimal socket stand-in so agents written for Socket.IO run headless. */
 export class HeadlessSocket extends EventEmitter {
-  constructor() { super(); this.tokens = []; this.errorMessage = null; }
+  constructor(onToken) { super(); this.tokens = []; this.errorMessage = null; this.onToken = onToken; }
   emit(event, payload) {
-    if (event === 'token') this.tokens.push(payload?.token ?? '');
+    if (event === 'token') { this.tokens.push(payload?.token ?? ''); this.onToken?.(payload?.token ?? ''); }
     // An EventEmitter throws on an unhandled 'error' event; record it instead.
     else if (event === 'error') { this.errorMessage = payload?.message ?? 'unknown error'; return true; }
     return super.emit(event, payload);
@@ -122,7 +144,7 @@ function voiceUser() {
  * Run one voice turn. `deps` are injectable for tests.
  * @returns {Promise<{ text: string, agent: string|null }>}
  */
-export async function runVoiceTurn({ content, history = [], signal }, deps = {}) {
+export async function runVoiceTurn({ content, history = [], signal, onText }, deps = {}) {
   const run = deps.runWebAgent ?? runWebAgent;
   const llm = deps.complete ?? complete;
   const agent = pickVoiceAgent(content, history);
@@ -131,13 +153,16 @@ export async function runVoiceTurn({ content, history = [], signal }, deps = {})
   if (agent === 'HomeAssistantAgent') {
     const home = deps.handleHomeCommand ?? handleHomeCommand;
     const { text } = await home({ content, history, signal });
-    return { text: plainSpeech(text), agent };
+    const spoken = plainSpeech(text);
+    if (spoken) onText?.(spoken);
+    return { text: spoken, agent };
   }
 
   const user = deps.user ?? voiceUser();
 
   if (agent === 'WebAgent') {
-    const socket = new HeadlessSocket();
+    const streamer = onText ? createSentenceStreamer(onText) : null;
+    const socket = new HeadlessSocket(streamer ? (t) => streamer.push(t) : undefined);
     const onAbort = () => socket.emit('stop:stream');
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
@@ -145,6 +170,7 @@ export async function runVoiceTurn({ content, history = [], signal }, deps = {})
     } finally {
       signal?.removeEventListener('abort', onAbort);
     }
+    streamer?.end();
     if (socket.errorMessage && !socket.text) throw new Error(socket.errorMessage);
     return { text: plainSpeech(socket.text), agent };
   }
@@ -158,6 +184,17 @@ export async function runVoiceTurn({ content, history = [], signal }, deps = {})
     { role: 'user', content },
   ];
   const model = config.models[def.model] ?? config.models.general;
+  if (onText) {
+    const stream = deps.streamCompletion ?? streamCompletion;
+    const streamer = createSentenceStreamer(onText);
+    let raw = '';
+    for await (const token of stream(model.endpoint, model.model, messages, { signal, noThink: true, maxTokens: 700, temperature: 0.5 })) {
+      raw += token;
+      streamer.push(token);
+    }
+    streamer.end();
+    return { text: plainSpeech(raw), agent };
+  }
   const raw = await llm(model.endpoint, model.model, messages, { signal, noThink: true, numPredict: 700, temperature: 0.5 });
   return { text: plainSpeech(raw), agent };
 }
@@ -316,6 +353,34 @@ function sendSse(res, text, model) {
   res.end();
 }
 
+/** Streams the reply sentence by sentence so Home Assistant's TTS can start on the first one. */
+async function streamVoiceTurn(req, res, parsed, abort, deps) {
+  const id = `chatcmpl-${randomUUID()}`, created = Math.floor(Date.now() / 1000);
+  const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model: ASSISTANT_MODEL, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+  let started = false, sent = 0;
+  const start = () => {
+    if (started) return;
+    started = true;
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write(chunk({ role: 'assistant' }));
+  };
+  const onText = (t) => { start(); sent += t.length; res.write(chunk({ content: t })); };
+  try {
+    const { text, agent } = await runVoiceTurn({ ...parsed, signal: abort.signal, onText }, deps);
+    console.log(`[voice] ${agent ?? 'unsupported'}: ${parsed.content.length} chars in → ${text.length} chars out (streamed)`);
+    if (!sent) onText(text || "Sorry, I didn't get an answer back. Please try again.");
+  } catch (err) {
+    if (!started) throw err; // nothing sent yet: the normal error response applies
+    if (!abort.signal.aborted) console.error('[voice] error mid-stream:', err?.message || err);
+    if (!res.writableEnded && !res.destroyed) res.write(chunk({ content: ' Sorry, something went wrong.' }));
+  }
+  if (!res.writableEnded && !res.destroyed) {
+    res.write(chunk({}, 'stop'));
+    res.write('data: [DONE]\n\n');
+    res.end();
+  }
+}
+
 const apiError = (res, status, message, type = 'invalid_request_error') =>
   res.status(status).json({ error: { message, type } });
 
@@ -344,6 +409,7 @@ export async function handleAssistantCompletion(req, res, deps = {}) {
       if (req.body.stream) return sendSse(res, out.text, ASSISTANT_MODEL);
       return res.json(completionBody(out.text));
     }
+    if (req.body.stream) return await streamVoiceTurn(req, res, parsed, abort, deps);
     const { text, agent } = await runVoiceTurn({ ...parsed, signal: abort.signal }, deps);
     // Log the routing outcome only — what someone says aloud at home is not journal material.
     console.log(`[voice] ${agent ?? 'unsupported'}: ${parsed.content.length} chars in → ${text.length} chars out`);

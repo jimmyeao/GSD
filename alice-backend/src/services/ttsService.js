@@ -21,6 +21,8 @@ const JARVIS_RESPELLINGS = {
 const JARVIS_CLONE_VOICE = 'bm_jarvis'; // refs/bm_jarvis.{wav,txt} on the VoxCPM host
 const CLONE_TIMEOUT_MS = 60_000;        // per chunk, counted from when it starts; covers the ~12 s cold load
 const CLONE_MAX_CHARS = 260;            // keeps one request to a few seconds (1000 chars took 23 s)
+const STREAM_RAMP_CHARS = [45, 60];     // streamed replies: short opening pieces so the first audio is ready fast
+const STREAM_PIECE_CHARS = 90;          // ...then pieces this size
 const HEALTH_TTL_MS = 30_000;
 const WARM_EVERY_MS = 5 * 60_000;
 let _cloneHealth = { at: 0, ok: false };
@@ -94,11 +96,30 @@ function joinWavs(bufs, gapMs = 120) {
   return Buffer.concat([head, data]);
 }
 
+// Short pieces repeat constantly ("Done.", "Turned on the lights"), and the clone takes
+// seconds per piece — remember the last few renders by exact text.
+const PHRASE_CACHE_MAX = 200;
+const PHRASE_MAX_CHARS = 120;
+const phraseCache = new Map();
+
+async function clonePiece(piece) {
+  const cacheable = piece.length <= PHRASE_MAX_CHARS;
+  if (cacheable && phraseCache.has(piece)) {
+    const hit = phraseCache.get(piece);
+    phraseCache.delete(piece); phraseCache.set(piece, hit); // refresh LRU order
+    return hit;
+  }
+  const wav = await enqueueClone(() => withTimeout(voxcpmSpeak(piece, JARVIS_CLONE_VOICE), CLONE_TIMEOUT_MS));
+  if (cacheable) {
+    phraseCache.set(piece, wav);
+    if (phraseCache.size > PHRASE_CACHE_MAX) phraseCache.delete(phraseCache.keys().next().value);
+  }
+  return wav;
+}
+
 async function cloneSpeak(text) {
   const wavs = [];
-  for (const piece of splitForClone(text)) {
-    wavs.push(await enqueueClone(() => withTimeout(voxcpmSpeak(piece, JARVIS_CLONE_VOICE), CLONE_TIMEOUT_MS)));
-  }
+  for (const piece of splitForClone(text)) wavs.push(await clonePiece(piece));
   return joinWavs(wavs);
 }
 
@@ -161,6 +182,45 @@ export async function textToSpeech(text, opts = {}) {
 
   if (!res.ok) throw new Error(`TTS server error: ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * Speak in small pieces, yielding each WAV as soon as it is rendered, so a caller
+ * can start playback after the first piece instead of after the whole reply.
+ * Falls back to one Piper render if the clone cannot start; once audio has been
+ * yielded, a failure throws rather than switching voice mid-reply.
+ */
+export async function* textToSpeechPieces(text, opts = {}) {
+  const voice = opts.voice || KOKORO_VOICE;
+  const clean = applyPronunciations(cleanText(text), lexiconFor(loadLexicon(), 'tts'));
+  if (!clean) return;
+  if (voice === 'jarvis-clone') {
+    let started = false;
+    try {
+      if (await cloneAvailable()) {
+        // Short opening pieces get sound out quickly and build a lead before the bigger ones.
+        const pieces = [];
+        let rest = clean;
+        for (const max of STREAM_RAMP_CHARS) {
+          if (!rest.trim()) break;
+          const head = splitForClone(rest, max)[0];
+          pieces.push(head);
+          rest = rest.slice(rest.indexOf(head) + head.length);
+        }
+        pieces.push(...splitForClone(rest, STREAM_PIECE_CHARS));
+        for (const piece of pieces) {
+          const wav = await clonePiece(piece);
+          started = true;
+          yield wav;
+        }
+        return;
+      }
+    } catch (err) {
+      if (started) throw err;
+      console.warn(`[tts] jarvis-clone failed, using Piper Jarvis: ${err.message}`);
+    }
+  }
+  yield await textToSpeech(text, opts);
 }
 
 /** Strip markdown for cleaner speech. */
