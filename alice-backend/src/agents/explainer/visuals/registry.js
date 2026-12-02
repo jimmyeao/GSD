@@ -16,10 +16,17 @@
  *                    cpu     = prepare() runs on CPU (also for the animatic)
  *                    gpu     = prepare() needs the GPU — runs in the full
  *                              render's media window, after ComfyUI is freed
+ *     phases?:     string[]                       extra/other phases prepare() runs in (e.g.
+ *                    ['cpu', 'gpu'] — cpu for the animatic, gpu in the full
+ *                    render); prepare gets ctx.phase. Default [phase].
+ *     scripts?:    string[]                       page scripts the composition needs
+ *                    (project-relative, e.g. "assets/three.hf.min.js"),
+ *                    loaded by index.html only when a scene uses the kind
  *     available(): boolean                        runtime present? (cheap, sync)
  *     plannerHint: string                         one line for the planner prompt
  *     validate(spec, scene): { spec } | { error } untrusted LLM spec → clean spec
- *     prepare?(ctx): Promise<object|void>         makes assets; result stored as assets[i].visual
+ *     prepare?(ctx): Promise<object|void>         makes assets; result merged into assets[i].visual
+ *                    ctx: { dir, index, scene, spec, asset, images, phase, onProgress }
  *     build(compId, scene, spec, info): string    scene sub-composition HTML
  *   }
  * build() gets the same `info` as the layout library (style, palette, font,
@@ -42,9 +49,11 @@ export function registerVisual(def) {
   for (const fn of ['available', 'validate', 'build']) {
     if (typeof def[fn] !== 'function') throw new TypeError(`visual kind ${def.id}: ${fn}() is required`);
   }
-  if (def.phase !== 'compose' && typeof def.prepare !== 'function') throw new TypeError(`visual kind ${def.id}: phase "${def.phase}" needs prepare()`);
+  const phases = def.phases ?? [def.phase];
+  if (!Array.isArray(phases) || !phases.length || !phases.every(p => PHASES.includes(p))) throw new TypeError(`visual kind ${def.id}: phases must be a list of ${PHASES.join(', ')}`);
+  if (phases.some(p => p !== 'compose') && typeof def.prepare !== 'function') throw new TypeError(`visual kind ${def.id}: phase "${phases.find(p => p !== 'compose')}" needs prepare()`);
   if (KINDS.has(def.id)) throw new Error(`visual kind ${def.id} is already registered`);
-  KINDS.set(def.id, Object.freeze({ label: def.id, plannerHint: '', ...def }));
+  KINDS.set(def.id, Object.freeze({ label: def.id, plannerHint: '', scripts: [], ...def, phases }));
 }
 
 /** Tests only — the built-in layout kind can't be removed. */
@@ -101,7 +110,13 @@ export function migratePlan(plan) {
 
 /** Kinds used by this plan that need the given phase. */
 export function phaseKinds(plan, phase) {
-  return [...new Set((plan?.scenes ?? []).map(s => visualOf(s).kind))].filter(id => KINDS.get(id).phase === phase);
+  return [...new Set((plan?.scenes ?? []).map(s => visualOf(s).kind))].filter(id => KINDS.get(id).phases.includes(phase));
+}
+
+/** Page scripts the plan's visual kinds need (index.html loads them after GSAP). */
+export function visualScripts(plan) {
+  const kinds = new Set((plan?.scenes ?? []).map(s => visualOf(s).kind));
+  return [...new Set([...kinds].flatMap(id => KINDS.get(id).scripts))];
 }
 
 /**
@@ -125,16 +140,16 @@ export function buildSceneHtml(compId, scene, info, { onWarning = () => {} } = {
  * demotes that scene to "layout" (plan is mutated) and becomes a warning.
  * @returns {Promise<string[]>} warnings
  */
-export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {} } = {}) {
+export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [] } = {}) {
   const warnings = [];
   for (const [i, scene] of plan.scenes.entries()) {
     const v = visualOf(scene);
     const def = KINDS.get(v.kind);
-    if (def.phase !== phase || !def.prepare) continue;
+    if (!def.phases.includes(phase) || !def.prepare) continue;
     onProgress(`Scene ${i + 1}: preparing ${def.label}…`);
     try {
-      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], onProgress });
-      if (out) assets[i].visual = out;
+      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, onProgress });
+      if (out) assets[i].visual = { ...(assets[i].visual ?? {}), ...out };
     } catch (err) {
       warnings.push(`scene ${i + 1}: ${def.label} failed (${err.message}) — standard layout used`);
       scene.visual = { ...layoutVisual(), rejected: `${v.kind} failed: ${err.message}`.slice(0, 200) };

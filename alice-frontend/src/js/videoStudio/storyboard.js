@@ -9,6 +9,11 @@
 import { el, lines, fmtTime } from './dom.js';
 import { renderAssetBin } from './assetBin.js';
 
+const THREE_TEMPLATES = {
+  'orbit-reveal': 'Floating panels (key points)', 'exploded-view': 'Exploded layers (what\'s inside)',
+  'logo-extrude': 'Logo in 3D', 'particles-to-logo': 'Particles form the logo', 'product-turntable': 'Product on a turntable (3D model from a photo)',
+};
+const LOGO_TEMPLATES = ['logo-extrude', 'particles-to-logo'];
 const LAYOUTS = { bullets: 'Bullets', steps: 'Steps', stat: 'Big number', compare: 'Before / after', statement: 'Statement', showcase: 'Screenshot' };
 const MAX_SPEECH_WORDS = 28;
 const words = (s) => String(s ?? '').split(/\s+/).filter(Boolean).length;
@@ -106,17 +111,40 @@ export function renderStoryboard(project, { onSave, assets }) {
     if (!bookend && !e.media) {
       const kind = el('select', { class: 'vs-input', disabled: ro },
         el('option', { value: 'layout', selected: visualKind === 'layout' }, 'Standard layout'),
-        el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'));
+        el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'),
+        el('option', { value: 'three', selected: visualKind === 'three' }, '3D'));
       kind.addEventListener('change', () => {
+        const points = (e.steps?.length ? e.steps : e.bullets).slice(0, 5);
         set(i, 'visual', kind.value === 'diagram'
-          ? { kind: 'diagram', spec: { layout: 'flow', nodes: (e.steps?.length ? e.steps : e.bullets).slice(0, 4).map(label => ({ label })) } }
-          : { kind: 'layout', spec: {} });
+          ? { kind: 'diagram', spec: { layout: 'flow', nodes: points.slice(0, 4).map(label => ({ label })) } }
+          : kind.value === 'three' ? { kind: 'three', spec: { template: 'orbit-reveal', items: points.length >= 2 ? points : ['First point', 'Second point'] } }
+            : { kind: 'layout', spec: {} });
         rerender();
       });
       body.append(field('Graphics', kind));
     }
 
-    if (visualKind === 'diagram') {
+    if (visualKind === 'three') {
+      const spec = e.visual.spec ?? {};
+      const hasLogo = (project.images ?? []).some(m => m.kind === 'logo');
+      const photos = library.filter(m => m.kind !== 'video');
+      const tpl = el('select', { class: 'vs-input', disabled: ro }, Object.entries(THREE_TEMPLATES).map(([k, v]) => el('option', {
+        value: k, selected: spec.template === k, disabled: (LOGO_TEMPLATES.includes(k) && !hasLogo) || (k === 'product-turntable' && !photos.length),
+      }, `${v}${LOGO_TEMPLATES.includes(k) && !hasLogo ? ' — attach a logo first' : ''}${k === 'product-turntable' && !photos.length ? ' — add a photo first' : ''}`)));
+      const items = el('textarea', { class: 'vs-input', rows: 4, disabled: ro, value: (spec.items ?? []).join('\n') });
+      const photo = el('select', { class: 'vs-input', disabled: ro }, photos.map(m => el('option', { value: m.id, selected: spec.image === m.id }, `${m.name} — ${m.kind}`)));
+      const update = () => {
+        const t = tpl.value;
+        set(i, 'visual', { kind: 'three', spec: { template: t, ...(['orbit-reveal', 'exploded-view'].includes(t) ? { items: lines(items.value) } : {}), ...(t === 'product-turntable' ? { image: photo.value || photos[0]?.id } : {}) } });
+      };
+      tpl.addEventListener('change', () => { update(); rerender(); });
+      items.addEventListener('input', update);
+      photo.addEventListener('change', update);
+      body.append(field('3D template', tpl, 'rendered live in the animatic; product models are made in the full render (Hunyuan3D, ~3 min)'));
+      if (['orbit-reveal', 'exploded-view'].includes(spec.template)) body.append(field(spec.template === 'exploded-view' ? 'Layers (one per line, top first)' : 'Panels (one per line, in speaking order)', items, '2-5, a few words each'));
+      if (spec.template === 'product-turntable') body.append(field('Product photo', photo, 'a clear photo of the product on a plain background works best'));
+      if (LOGO_TEMPLATES.includes(spec.template)) body.append(el('div', { class: 'vs-hint' }, 'Uses the logo attached to this video (traced into a 3D outline).'));
+    } else if (visualKind === 'diagram') {
       const spec = e.visual.spec ?? {};
       const dl = el('select', { class: 'vs-input', disabled: ro }, ['flow', 'cycle', 'hub'].map(v => el('option', { value: v, selected: spec.layout === v }, v)));
       const nodes = el('textarea', { class: 'vs-input', rows: 4, disabled: ro, value: (spec.nodes ?? []).map(n => n.label).join('\n') });
@@ -155,7 +183,7 @@ export function renderStoryboard(project, { onSave, assets }) {
         body.append(el('div', { class: 'vs-cols' }, el('div', {}, field('Left title', lt), field('Left points', l)), el('div', {}, field('Right title', rt), field('Right points', r))));
       }
     }
-    if (visualKind !== 'diagram' && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
+    if (!['diagram', 'three'].includes(visualKind) && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
       const bullets = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: (e.bullets ?? []).join('\n') });
       bullets.addEventListener('input', () => set(i, 'bullets', lines(bullets.value)));
       body.append(field(bookend ? (s.type === 'outro' ? 'Button text / subline (one per line)' : 'Subtitle') : 'Bullets (one per line)', bullets, bookend ? null : 'up to 3, a few words each'));

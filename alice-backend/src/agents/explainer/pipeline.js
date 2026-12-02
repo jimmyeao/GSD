@@ -30,7 +30,7 @@ import { captureSite, harvestCapture } from './capture.js';
 import { remoteWorkerFor, resolveNeeds, workerModels } from '../../comfyWorkers.js';
 import { TALKING_HEAD_NEEDS } from '../talkingHeadClient.js';
 import { layoutTimeline, buildIndexHtml, alignScriptWords, SAFE_AREAS } from './timeline.js';
-import { buildSceneHtml, runVisualPhase, migratePlan } from './visuals/index.js';
+import { buildSceneHtml, runVisualPhase, migratePlan, visualScripts } from './visuals/index.js';
 import { writeScenes } from './sceneWriter.js';
 import { critiqueVideo, critiqueActions, critiqueMode } from './critique.js';
 import { researchBrief, describeImages, extractUrls } from './research.js';
@@ -39,6 +39,9 @@ import { assertRuntime, checkProject, renderProject, transcribe, GSAP_JS } from 
 
 // Bundled fonts (styles.FONT_FILES) copied into every project.
 const FONT_DIR = fileURLToPath(new URL('../../../data/fonts/', import.meta.url));
+// Page scripts for visual kinds (three.js bundle — scripts/build-three-vendor.mjs).
+const VENDOR_DIR = fileURLToPath(new URL('../../../data/vendor/', import.meta.url));
+const VENDOR_SCRIPTS = ['three.hf.min.js'];
 
 export const EXPLAINERS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data', 'explainers');
 const LLM_WAIT_MS = 8 * 60_000; // vllm-laguna cold restart after a ComfyUI session
@@ -116,6 +119,9 @@ export function projectDir(id) {
   mkdirSync(join(dir, 'assets/fonts'), { recursive: true });
   for (const { file } of Object.values(FONT_FILES).flat()) {
     if (existsSync(join(FONT_DIR, file))) copyFileSync(join(FONT_DIR, file), join(dir, 'assets/fonts', file));
+  }
+  for (const file of VENDOR_SCRIPTS) {
+    if (existsSync(join(VENDOR_DIR, file))) copyFileSync(join(VENDOR_DIR, file), join(dir, 'assets', file));
   }
   return dir;
 }
@@ -196,7 +202,7 @@ function writeComposition(dir, plan, assets, { musicFile, portraitFile, logoFile
   if (!existsSync(join(dir, 'hyperframes.json'))) {
     writeFileSync(join(dir, 'hyperframes.json'), JSON.stringify({ paths: { blocks: 'compositions', components: 'compositions/components', assets: 'assets' }, media: { autoProxy: true } }, null, 2));
   }
-  writeFileSync(join(dir, 'index.html'), buildIndexHtml(plan, assets, { musicFile, portraitFile }));
+  writeFileSync(join(dir, 'index.html'), buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts: visualScripts(plan) }));
   plan.scenes.forEach((_, i) => writeTemplateScene(dir, plan, assets, slots, i, { style, logoFile, onWarning }));
   return slots;
 }
@@ -260,7 +266,7 @@ export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick =
     }
   }
   // CPU-made visuals appear in the animatic; GPU ones render as placeholders.
-  for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress })) onProgress(`⚠ ${w}`);
+  for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images })) onProgress(`⚠ ${w}`);
   const slots = writeComposition(dir, plan, assets, { portraitFile, logoFile: logoOf(ctx), onWarning: (w) => onProgress(`⚠ ${w}`) });
   onProgress('Rendering storyboard animatic…');
   const file = await renderProject(dir, join(dir, 'animatic.mp4'), { quality: 'draft', fps: 24 });
@@ -322,8 +328,8 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
 
   // Visual kinds that render on the GPU (Blender, …) run once ComfyUI has
   // released its memory, before the LLM is needed again; then CPU ones.
-  media.warnings.push(...await gpu.exclusive(() => runVisualPhase('gpu', dir, plan, assets, { onProgress })));
-  media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress }));
+  media.warnings.push(...await gpu.exclusive(() => runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images })));
+  media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images }));
 
   // Captions (CPU, while the LLM restarts): script words, whisper timing.
   onProgress('Timing captions…');

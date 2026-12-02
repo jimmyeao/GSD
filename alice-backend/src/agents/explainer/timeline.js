@@ -240,7 +240,7 @@ function panelBorder(st) {
  * @param {{musicFile?: string, portraitFile?: string}} global
  *   portraitFile is only used by the draft animatic's presenter placeholder.
  */
-export function buildIndexHtml(plan, assets, { musicFile, portraitFile } = {}) {
+export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts = [] } = {}) {
   const st = resolveStyle(plan);
   const slots = layoutTimeline(plan.scenes, assets);
   const total = r2(slots.at(-1).start + slots.at(-1).duration);
@@ -313,7 +313,7 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile } = {}) {
 <meta name="viewport" content="width=${W}, height=${H}" />
 <title>${esc(plan.title)}</title>
 <script src="assets/gsap.min.js"></script>
-<style>
+${scripts.filter(src => /^assets\/[\w.-]+\.js$/.test(src)).map(src => `<script src="${src}"></script>\n`).join('')}<style>
 ${fontFaceCss(st)}
   body { margin: 0; background: ${pal.bg}; }
   #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: ${pal.bg}; font-family: "${st.font.body}", sans-serif; }

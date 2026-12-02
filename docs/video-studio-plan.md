@@ -308,6 +308,45 @@ mocked pipeline; queue batching tests; frontend smoke via the run skill.
 
 ## Phase 4 — Three.js 3D scenes
 
+**Status: first slice built 2026-12-02 (uncommitted).**
+- Spike first, as planned: HyperFrames 0.8.134 ships a `three` runtime
+  adapter (waits on `THREE.DefaultLoadingManager`, dispatches `hf-seek`).
+  A 10 s 1080p WebGL turntable rendered in 9 s; two renders were
+  bit-identical (300/300 frame hashes).
+- `data/vendor/three.hf.min.js` — three r0.187 + GLTFLoader, RoomEnvironment,
+  RoundedBoxGeometry as one classic script setting `window.THREE`
+  (`scripts/build-three-vendor.mjs`; three/esbuild are devDependencies).
+  Copied into each project; index.html loads it only when a scene needs it
+  (registry: kinds declare `scripts`).
+- Registry: a kind can prepare in several phases (`phases: ['cpu','gpu']`,
+  ctx.phase, results merged) and gets the media library (`ctx.images`).
+- `visuals/three.js` + `threeTemplates.js`: orbit-reveal, exploded-view,
+  logo-extrude, particles-to-logo, product-turntable. Every frame is a pure
+  function of the GSAP-seeked scene time (no clocks, seeded rnd); labels
+  are HTML projected from 3D. `visuals/logoShape.js` traces a raster logo
+  (ffmpeg decode, alpha or border-colour mask, crack tracing, Chaikin +
+  RDP, holes by winding, two-pass crop for letter counters) for the logo
+  templates. product-turntable: photo card on the CPU (animatic); in the
+  full render's GPU phase Hunyuan3D-2.1 makes a GLB (cached per photo).
+- **GPU capture bug found and avoided:** on this box (NVIDIA GB10 via
+  ANGLE) MSAA WebGL intermittently drops draw calls — objects missing in
+  ~15% of frames, deterministic per worker layout; none with `antialias:
+  false`, none under SwiftShader. Templates render without MSAA at 2×
+  (supersampled) into an offscreen canvas, copied into a CPU 2D canvas
+  each frame, and redraw on `hf-seek`. Verified: a 1-worker and an
+  auto-worker render of a 5-scene 3D video agree on every frame (min PSNR
+  46 dB), and the orbit scene is clean across 5 renders.
+- Studio page: Graphics → 3D (template, items, product photo; logo
+  templates only when a logo is attached). Chat storyboard table names 3D
+  and diagram scenes.
+- Tests: spec validation, logo tracing, prepare (Hunyuan stubbed, caching),
+  HTML escaping, template determinism lint, index script loading; opt-in
+  real render twice → identical frames (`RENDER_TESTS=1`).
+- Not yet: a real Hunyuan3D run inside the pipeline (tested with an
+  existing Hunyuan GLB; the worker shares memory with the running LLM, so
+  the first run should be watched), creative-mode/critique tuning for 3D
+  scenes, more templates.
+
 `three` visual kind. Templates, not free-form: `product-turntable`,
 `logo-extrude`, `orbit-reveal`, `exploded-view`, `particles-to-logo`.
 - Models: Hunyuan3D GLBs (`hunyuan3dWorker.js`) from an attached product

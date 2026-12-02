@@ -29,7 +29,7 @@ import { checkProject } from './hyperframesCli.js';
 import { layoutTimeline } from './timeline.js';
 import { STYLES, STYLE_IDS } from './styles.js';
 import { reviewEffects, currentEffects } from './effectsReview.js';
-import { migratePlan } from './visuals/index.js';
+import { migratePlan, visualOf } from './visuals/index.js';
 import { picker, recordUsed } from './assetBin.js';
 
 const APPROVE = /^\s*(approve[d]?|go( ahead)?|render( it)?|looks good|lgtm|yes[,.!]?\s*(render|go|do it|approve)?|ship it|perfect|do it|make it|ok(ay)?[,.!]?\s*(go|render)?)\s*[.!]*\s*$/i;
@@ -97,7 +97,10 @@ export function storyboardMarkdown(plan, slots, ctx) {
   const total = slots.length ? slots.at(-1).start + slots.at(-1).duration : 0;
   const mediaName = (id) => ctx.images?.find(i => i.id === id)?.name ?? id;
   const rows = plan.scenes.map((s, i) => {
+    const v = visualOf(s);
     const visual = s.type === 'presenter' ? '🎤 presenter on camera'
+      : v.kind === 'three' ? `🧊 3D ${v.spec.template.replace(/-/g, ' ')}${v.spec.items ? `: ${v.spec.items.join(' · ')}` : ''}`
+      : v.kind === 'diagram' ? `diagram (${v.spec.layout}): ${(v.spec.nodes ?? []).map(n => n.label).join(' → ')}`
       : s.media ? (ctx.images?.find(i => i.id === s.media)?.kind === 'video' ? `🎬 site demo footage: ${mediaName(s.media)}` : `🖼 ${String(mediaName(s.media)).startsWith('site: ') ? 'from the website' : 'your image'}: ${String(mediaName(s.media)).replace(/^site: /, '')}`)
       : s.type === 'narrated' ? `AI background: ${s.image_prompt.slice(0, 70)}`
       : 'title card';
