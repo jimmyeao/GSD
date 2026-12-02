@@ -32,6 +32,7 @@ import { TALKING_HEAD_NEEDS } from '../talkingHeadClient.js';
 import { layoutTimeline, buildIndexHtml, alignScriptWords, SAFE_AREAS } from './timeline.js';
 import { buildSceneHtml, runVisualPhase, migratePlan } from './visuals/index.js';
 import { writeScenes } from './sceneWriter.js';
+import { critiqueVideo, critiqueActions, critiqueMode } from './critique.js';
 import { researchBrief, describeImages, extractUrls } from './research.js';
 import { resolveStyle, FONT_FILES } from './styles.js';
 import { assertRuntime, checkProject, renderProject, transcribe, GSAP_JS } from './hyperframesCli.js';
@@ -196,15 +197,47 @@ function writeComposition(dir, plan, assets, { musicFile, portraitFile, logoFile
     writeFileSync(join(dir, 'hyperframes.json'), JSON.stringify({ paths: { blocks: 'compositions', components: 'compositions/components', assets: 'assets' }, media: { autoProxy: true } }, null, 2));
   }
   writeFileSync(join(dir, 'index.html'), buildIndexHtml(plan, assets, { musicFile, portraitFile }));
-  plan.scenes.forEach((scene, i) => {
-    writeFileSync(join(dir, 'compositions', `scene-${i}.html`), buildSceneHtml(`scene-${i}`, scene, {
-      style, palette: plan.palette, font: plan.font, duration: slots[i].duration, words: assets[i].words ?? [],
-      mediaFile: assets[i].mediaFile, mediaSize: assets[i].mediaSize, mediaFocus: assets[i].mediaFocus, mediaVideo: assets[i].mediaVideo,
-      logoFile: (scene.type === 'title' || scene.type === 'outro') ? logoFile : undefined,
-      canvas: SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated, visualAsset: assets[i].visual,
-    }, { onWarning }));
-  });
+  plan.scenes.forEach((_, i) => writeTemplateScene(dir, plan, assets, slots, i, { style, logoFile, onWarning }));
   return slots;
+}
+
+/** Write scene i's graphics from its visual kind (layout library by default). */
+function writeTemplateScene(dir, plan, assets, slots, i, { style = resolveStyle(plan), logoFile, onWarning } = {}) {
+  const scene = plan.scenes[i];
+  writeFileSync(join(dir, 'compositions', `scene-${i}.html`), buildSceneHtml(`scene-${i}`, scene, {
+    style, palette: plan.palette, font: plan.font, duration: slots[i].duration, words: assets[i].words ?? [],
+    mediaFile: assets[i].mediaFile, mediaSize: assets[i].mediaSize, mediaFocus: assets[i].mediaFocus, mediaVideo: assets[i].mediaVideo,
+    logoFile: (scene.type === 'title' || scene.type === 'outro') ? logoFile : undefined,
+    canvas: SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated, visualAsset: assets[i].visual,
+  }, { onWarning }));
+}
+
+/**
+ * Frame check of the LLM-written (creative) scenes on a quick draft render:
+ * a scene with a "fix" finding goes back to its template. Mutates `scenes`.
+ * (render/critique are injectable for tests.)
+ * @returns {Promise<object[]>} findings (for report.json)
+ */
+export async function critiqueCreativeScenes(dir, plan, assets, slots, scenes, { logoFile, warnings, onProgress = () => {}, render = renderProject, critique = critiqueVideo }) {
+  const only = scenes.filter(s => s.source === 'llm').map(s => s.index);
+  if (!only.length || critiqueMode() !== 'on') return [];
+  try {
+    onProgress('Draft render for the frame check…');
+    const draft = await render(dir, join(dir, '.work', 'precheck.mp4'), { quality: 'draft', fps: 12 });
+    const crit = await critique(draft, plan, slots, { dir, only, palette: resolveStyle(plan).palette, onProgress });
+    const { revert } = critiqueActions(crit.findings, scenes);
+    for (const i of revert) {
+      const issue = crit.findings.find(f => f.scene === i).issues.find(x => x.severity === 'fix' && x.confirmed);
+      writeTemplateScene(dir, plan, assets, slots, i, { logoFile, onWarning: (w) => warnings.push(w) });
+      scenes[i] = { ...scenes[i], source: 'layout', critique: issue.detail };
+      warnings.push(`scene ${i + 1}: frame check — ${issue.detail}; standard layout used`);
+    }
+    warnings.push(...crit.warnings);
+    return crit.findings;
+  } catch (err) {
+    warnings.push(`frame check skipped: ${err.message}`);
+    return [];
+  }
 }
 
 /**
@@ -305,6 +338,7 @@ export async function produceVideo(dir, plan, ctx, { voice, seed, creative = fal
   writeFileSync(join(dir, 'assets.json'), JSON.stringify({ assets, musicFile: media.musicFile, logoFile: logoOf(ctx) }, null, 2));
   const slots = writeComposition(dir, plan, assets, { musicFile: media.musicFile, logoFile: logoOf(ctx), onWarning: (w) => media.warnings.push(w) });
   let scenes = plan.scenes.map((_, i) => ({ index: i, source: 'layout', rounds: 0 }));
+  let critique = [];
   if (creative) {
     // ComfyUI just finished, so vllm-laguna is still restarting — wait for a
     // real answer first, or every scene's first attempt fails at once.
@@ -321,6 +355,7 @@ export async function produceVideo(dir, plan, ctx, { voice, seed, creative = fal
     }));
     scenes = await withLLM(() => writeScenes(dir, plan, sceneInfo, { llm: explainerLLM(), check: checkProject, slots, onProgress }), { onProgress });
     scenes = scenes.map(s => ({ ...s, source: s.source === 'fallback' ? 'layout' : 'llm' }));
+    critique = await critiqueCreativeScenes(dir, plan, assets, slots, scenes, { logoFile, warnings: media.warnings, onProgress });
   }
 
   onProgress('Checking composition…');
@@ -328,7 +363,7 @@ export async function produceVideo(dir, plan, ctx, { voice, seed, creative = fal
   if (!final.ok) media.warnings.push(`check: ${final.findings.map(f => f.code).join(', ')}`);
   onProgress('Rendering video…');
   const file = await renderProject(dir, join(dir, 'out.mp4'));
-  writeFileSync(join(dir, 'report.json'), JSON.stringify({ scenes, warnings: media.warnings, check: final.findings }, null, 2));
+  writeFileSync(join(dir, 'report.json'), JSON.stringify({ scenes, warnings: media.warnings, check: final.findings, critique }, null, 2));
   return { file, warnings: media.warnings, scenes, portraitFile: media.portraitFile };
 }
 

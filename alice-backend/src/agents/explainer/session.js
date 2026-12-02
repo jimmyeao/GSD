@@ -20,6 +20,8 @@ import { readFileSync, writeFileSync, existsSync, statSync, readdirSync, renameS
 import { join } from 'node:path';
 import { askQuestions, planExplainer, revisePlan } from './planner.js';
 import { projectDir, prepareContext, addImages, makeAnimatic, produceVideo, withLLM, explainerLLM, EXPLAINERS_DIR } from './pipeline.js';
+import { critiqueVideo, critiqueMarkdown, critiqueMode } from './critique.js';
+import { resolveStyle } from './styles.js';
 import { assertRuntime, renderProject } from './hyperframesCli.js';
 import { parseStudioPrompt, applyDirectEdit, studioInstruction } from './directEdit.js';
 import { FOCUS_REQUEST, applyFocusEdit } from './focusEdit.js';
@@ -319,4 +321,12 @@ async function showStoryboard(dir, state, ui, progress) {
   save(dir, state);
   const url = await ui.saveVideo(anim.file, `Storyboard: ${state.plan.title}`);
   ui.say(`${storyboardMarkdown(state.plan, anim.slots, state.ctx)}\n\n**Animatic** (draft: real voiceover and layouts${state.plan.presenter && !state.portraitFile ? '; presenter shown as a placeholder' : ''}; AI backgrounds not generated yet):\n\n<video controls width="640" src="${url}"></video>\n\nReply **approve** to render the full video, or tell me what to change.`);
+  // Frame check of the animatic (advisory notes; posted after the storyboard so it isn't held up).
+  if (critiqueMode() !== 'off') {
+    const crit = await critiqueVideo(anim.file, state.plan, anim.slots, { dir, palette: resolveStyle(state.plan).palette, budgetMs: 150_000, onProgress: progress });
+    state.critique = { stage: 'storyboard', findings: crit.findings };
+    save(dir, state);
+    const md = critiqueMarkdown(crit.findings, crit.findings.length ? crit.warnings : []);
+    if (md) ui.say(md);
+  }
 }

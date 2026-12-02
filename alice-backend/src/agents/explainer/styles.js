@@ -16,6 +16,7 @@
  */
 
 import { roughSvg, roughness, seedOf, drawTween } from './sketch.js';
+import { applyTheme } from './themes.js';
 
 export const STYLES = {
   midnight: {
@@ -107,7 +108,8 @@ export const STYLES = {
     description: 'hand-drawn whiteboard / notebook — dotted paper, marker handwriting, scribbled cards and underlines that draw themselves; friendly how-it-works, onboarding, education',
     colors: { bg: '#fbfaf6', bg2: '#f0ede4', text: '#1f2328', muted: 'rgba(31,35,40,0.72)' },
     accentFallback: '#e8590c',
-    font: { display: 'Caveat', body: 'Kalam', headWeight: 700, headCase: 'none', tracking: '0em', lineHeight: 1.02, scale: 1.2 },
+    // locked: the handwriting is the look, so theme font pairings don't replace it.
+    font: { display: 'Caveat', body: 'Kalam', headWeight: 700, headCase: 'none', tracking: '0em', lineHeight: 1.02, scale: 1.2, locked: true },
     motion: { entrance: 'rise', ease: 'power2.out', emph: 'back.out(1.5)', dur: 0.6, stagger: 0.7 },
     marker: 'scribble', bullet: 'circle', highlight: 'marker',
     // rough: cards are Rough.js outlines (cardSketch) instead of CSS boxes.
@@ -136,6 +138,12 @@ export function fontFaceCss(style) {
   return fams.flatMap(f => FONT_FILES[f].map(({ file, weight }) => `  @font-face { font-family: "${f}"; src: url("assets/fonts/${file}") format("woff2"); font-weight: ${weight}; font-style: normal; font-display: block; }`)).join('\n');
 }
 
+/** Fonts HyperFrames bundles and resolves itself (its FONT_ALIASES display names). */
+export const HYPERFRAMES_FONTS = ['Inter', 'Montserrat', 'Outfit', 'Nunito', 'Oswald', 'League Gothic', 'Archivo Black', 'Space Mono', 'IBM Plex Mono',
+  'JetBrains Mono', 'EB Garamond', 'Playfair Display', 'Source Code Pro', 'Noto Sans JP', 'Roboto', 'Open Sans', 'Lato', 'Poppins'];
+/** Every font a composition can use without a network fetch. */
+export const RENDER_FONTS = [...HYPERFRAMES_FONTS, ...Object.keys(FONT_FILES)];
+
 /** Every font family a preset uses (allowed in scene files besides ALLOWED_FONTS). */
 export const STYLE_FONTS = [...new Set(Object.values(STYLES).flatMap(p => [p.font.display, p.font.body]))];
 
@@ -156,12 +164,14 @@ export function contrast(a, b) {
 }
 
 /**
- * Resolve a plan's style + palette into one token set for the builders.
+ * Resolve a plan's style + theme + palette into one token set for the builders.
+ * plan.theme ({palette, fonts} ids, themes.js) recolours / re-fonts the preset;
+ * the brand accent from plan.palette still wins when it's readable.
  * @returns {object} preset tokens + palette {bg, bg2, text, muted, accent, onAccent}
  */
 export function resolveStyle(plan) {
   const id = STYLE_IDS.includes(plan.style) ? plan.style : DEFAULT_STYLE;
-  const p = STYLES[id];
+  const p = applyTheme(STYLES[id], plan.theme);
   const brand = /^#[0-9a-f]{6}$/i.test(plan.palette?.accent ?? '') ? plan.palette.accent : p.accentFallback;
   const accent = contrast(brand, p.colors.bg) >= 3 ? brand : p.accentFallback;
   const onAccent = contrast('#ffffff', accent) >= contrast('#111111', accent) ? '#ffffff' : '#111111';

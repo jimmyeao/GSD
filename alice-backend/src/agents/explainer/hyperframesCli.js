@@ -164,3 +164,24 @@ export async function probeDuration(file) {
   if (code !== 0 || !Number.isFinite(d)) throw new Error(`ffprobe could not read duration of ${file}`);
   return d;
 }
+
+export const FFMPEG = process.env.FFMPEG_BIN ?? join(LOCAL_BIN, 'ffmpeg');
+
+/**
+ * Grab single frames from a rendered video as JPEGs (960px wide) — the
+ * frame critique's input. Returns the files written, in `times` order;
+ * a time ffmpeg can't seek to is skipped.
+ * @param {string} video
+ * @param {number[]} times  seconds
+ * @param {string} outDir
+ * @param {string} prefix   file name prefix
+ */
+export async function extractFrames(video, times, outDir, prefix = 'frame') {
+  const out = [];
+  for (const [k, t] of times.entries()) {
+    const file = join(outDir, `${prefix}-${k}.jpg`);
+    const { code } = await run(FFMPEG, ['-v', 'error', '-y', '-ss', String(Math.max(0, t)), '-i', video, '-frames:v', '1', '-vf', 'scale=960:-2', '-q:v', '4', file], { timeoutMs: 60_000 });
+    if (code === 0 && existsSync(file)) out.push(file);
+  }
+  return out;
+}

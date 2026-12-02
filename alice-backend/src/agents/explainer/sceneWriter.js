@@ -22,7 +22,8 @@ import { ALLOWED_FONTS } from './planner.js';
 import { SAFE_AREAS } from './timeline.js';
 import { buildSceneHtml, isLayoutScene } from './visuals/index.js';
 import { loadCatalog, itemSource } from './catalog.js';
-import { resolveStyle, STYLE_FONTS } from './styles.js';
+import { resolveStyle, RENDER_FONTS } from './styles.js';
+import { designRulesBlock, designLint } from './designRules.js';
 
 const MAX_FIX_ROUNDS = 2;
 const ANTI_SECOND_GUESS = 'Think briefly, write the file once, and output it immediately — do not reconsider, revise, or second-guess it once written.';
@@ -120,7 +121,7 @@ Bullets: ${scene.bullets.length ? scene.bullets.map(b => `"${b}"`).join(', ') : 
 Motion idea: ${scene.visual_idea || 'clean, confident entrances'}
 ${cues ? `Spoken word timings (scene-local) — reveal each bullet near the word it relates to: ${cues}` : ''}${logoFile ? `
 Brand logo: include it as <img id="${compId}-logo" src="${logoFile}" alt=""> — the only image allowed. Give it a CSS height of 90-140px with width auto (never stretch it), place it prominently above or beside the headline, and animate it in.` : ''}${effectsBlock(effects)}`;
-  const system = RULES.replaceAll('COMP_ID', compId).replaceAll('CANVAS_W', String(area.width)).replaceAll('CANVAS_H', String(area.height));
+  const system = `${RULES.replaceAll('COMP_ID', compId).replaceAll('CANVAS_W', String(area.width)).replaceAll('CANVAS_H', String(area.height))}\n\n${designRulesBlock()}`;
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
@@ -167,7 +168,12 @@ export function timingProblems(js, duration) {
   return out;
 }
 
-export function staticCheck(html, compId, font, scene = null, { logoFile, allowImgSrc = [], duration } = {}) {
+/**
+ * Lint an LLM-written scene file. `design` (a resolveStyle() result) also runs
+ * the design rules (designRules.designLint) — only for freshly written creative
+ * scenes, since the layout library deliberately uses some of what they ban.
+ */
+export function staticCheck(html, compId, font, scene = null, { logoFile, allowImgSrc = [], duration, design } = {}) {
   const problems = [];
   if (!html) return ['no HTML file found in the reply'];
   if (scene) {
@@ -215,11 +221,12 @@ export function staticCheck(html, compId, font, scene = null, { logoFile, allowI
   if (/registerPlugin|SplitText|TextPlugin|ScrambleText|MotionPath|DrawSVG|MorphSVG|\btext\s*:\s*["'`{]/.test(html)) problems.push('no gsap plugins (no text: tweens) — wrap words in spans, or tween a plain object and set textContent in onUpdate');
   for (const m of html.matchAll(/font-family\s*:\s*([^;}"]*(?:"[^"]*"[^;}"]*)*)/gi)) {
     for (const f of m[1].split(',').map(s => s.trim().replace(/^['"]|['"]$/g, ''))) {
-      if (f && !/^(sans-serif|serif|monospace|system-ui|inherit)$/i.test(f) && f !== font && !ALLOWED_FONTS.includes(f) && !STYLE_FONTS.includes(f)) {
+      if (f && !/^(sans-serif|serif|monospace|system-ui|inherit)$/i.test(f) && f !== font && !ALLOWED_FONTS.includes(f) && !RENDER_FONTS.includes(f)) {
         problems.push(`font "${f}" is not allowed — use "${font}"`);
       }
     }
   }
+  if (design) problems.push(...designLint(html, { style: design }));
   return problems;
 }
 
@@ -293,7 +300,7 @@ export async function writeScenes(projectDir, plan, sceneInfo, { llm, check, slo
     const candidates = [];
     for (const s of pending) {
       s.rounds = round + 1;
-      s.problems = staticCheck(s.html, s.compId, font, s.scene, { logoFile: sceneInfo[s.index].logoFile, duration: sceneInfo[s.index].duration });
+      s.problems = staticCheck(s.html, s.compId, font, s.scene, { logoFile: sceneInfo[s.index].logoFile, duration: sceneInfo[s.index].duration, design: style });
       if (s.problems.length) writeFileSync(file(s), fallback(s));
       else { writeFileSync(file(s), s.html); candidates.push(s); }
     }

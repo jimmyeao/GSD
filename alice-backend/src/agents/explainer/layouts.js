@@ -16,6 +16,7 @@
  */
 
 import { showcase } from './showcase.js';
+import { CONTENT_LIMITS, wordCount } from './designRules.js';
 import { resolveFx, applySceneFx } from './effects.js';
 import { resolveStyle, entrance, headCss, marker, bulletCss, cardCss, cardSketch, cardSketchTween, fontFaceCss } from './styles.js';
 
@@ -246,10 +247,12 @@ export function defaultLayout(scene) {
 /** Is the scene's content sufficient for this layout? */
 export function layoutFits(layout, scene) {
   switch (layout) {
-    case 'stat': return Number.isFinite(scene.stat?.to);
+    // Design rule: a stat is one number + a short label; a statement one short sentence.
+    case 'stat': return Number.isFinite(scene.stat?.to) && wordCount(scene.stat?.label) <= CONTENT_LIMITS.statLabelWords;
     case 'steps': return (scene.steps?.length ?? 0) >= 2 || scene.bullets.length >= 2;
     case 'compare': return (scene.compare?.left?.length ?? 0) > 0 && (scene.compare?.right?.length ?? 0) > 0;
-    case 'statement': case 'title': case 'cta': return !!scene.headline;
+    case 'statement': return !!scene.headline && wordCount(scene.headline) <= CONTENT_LIMITS.statementWords;
+    case 'title': case 'cta': return !!scene.headline;
     case 'showcase': return !!scene.media;
     case 'bullets': return true;
     default: return false;

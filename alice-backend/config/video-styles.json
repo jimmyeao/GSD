@@ -1,0 +1,5435 @@
+{
+ "_notice": "Palettes and font pairings derived from ui-ux-pro-max-skill (https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), Copyright (c) 2024 Next Level Builder, MIT License. Regenerate with scripts/import-video-styles.mjs.",
+ "palettes": [
+  {
+   "id": "saas-general",
+   "label": "SaaS (General)",
+   "note": "Trust blue + orange CTA contrast",
+   "keywords": [
+    "saas",
+    "general",
+    "app",
+    "b2b",
+    "cloud",
+    "software",
+    "subscription",
+    "trust",
+    "blue",
+    "orange",
+    "cta",
+    "contrast"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#ea580c",
+    "background": "#f8fafc",
+    "foreground": "#1e293b",
+    "card": "#ffffff",
+    "muted": "#e9eff8",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "micro-saas",
+   "label": "Micro SaaS",
+   "note": "Indigo primary + emerald CTA",
+   "keywords": [
+    "micro",
+    "saas",
+    "indie",
+    "niche",
+    "solo",
+    "bootstrap",
+    "side",
+    "project",
+    "solopreneur",
+    "small",
+    "team",
+    "hacker",
+    "product",
+    "hunt",
+    "indigo",
+    "primary",
+    "emerald",
+    "cta"
+   ],
+   "colors": {
+    "primary": "#6366f1",
+    "secondary": "#818cf8",
+    "accent": "#059669",
+    "background": "#f5f3ff",
+    "foreground": "#1e1b4b",
+    "card": "#ffffff",
+    "muted": "#ebeff9",
+    "border": "#e0e7ff"
+   }
+  },
+  {
+   "id": "e-commerce",
+   "label": "E-commerce",
+   "note": "Success green + urgency orange",
+   "keywords": [
+    "commerce",
+    "buy",
+    "ecommerce",
+    "products",
+    "retail",
+    "sell",
+    "shop",
+    "store",
+    "success",
+    "green",
+    "urgency",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#ea580c",
+    "background": "#ecfdf5",
+    "foreground": "#064e3b",
+    "card": "#ffffff",
+    "muted": "#e8f1f3",
+    "border": "#a7f3d0"
+   }
+  },
+  {
+   "id": "e-commerce-luxury",
+   "label": "E-commerce Luxury",
+   "note": "Premium dark + gold accent",
+   "keywords": [
+    "commerce",
+    "luxury",
+    "buy",
+    "ecommerce",
+    "elegant",
+    "exclusive",
+    "high",
+    "end",
+    "premium",
+    "products",
+    "retail",
+    "sell",
+    "shop",
+    "store",
+    "dark",
+    "gold",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#1c1917",
+    "secondary": "#44403c",
+    "accent": "#a16207",
+    "background": "#fafaf9",
+    "foreground": "#0c0a09",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#d6d3d1"
+   }
+  },
+  {
+   "id": "b2b-service",
+   "label": "B2B Service",
+   "note": "Professional navy + blue CTA",
+   "keywords": [
+    "b2b",
+    "service",
+    "enterprise",
+    "consulting",
+    "professional",
+    "solution",
+    "contract",
+    "corporate",
+    "strategy",
+    "advisory",
+    "roi",
+    "deliverable",
+    "whitepaper",
+    "navy",
+    "blue",
+    "cta"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#334155",
+    "accent": "#0369a1",
+    "background": "#f8fafc",
+    "foreground": "#020617",
+    "card": "#ffffff",
+    "muted": "#e8ecf1",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "financial-dashboard",
+   "label": "Financial Dashboard",
+   "note": "Dark bg + green positive indicators",
+   "keywords": [
+    "financial",
+    "dashboard",
+    "portfolio",
+    "trading",
+    "pnl",
+    "budget",
+    "revenue",
+    "expense",
+    "cashflow",
+    "balance",
+    "sheet",
+    "investment",
+    "bank",
+    "accounting",
+    "fintech",
+    "dark",
+    "green",
+    "positive",
+    "indicators"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#22c55e",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "analytics-dashboard",
+   "label": "Analytics Dashboard",
+   "note": "Blue data + amber highlights",
+   "keywords": [
+    "analytics",
+    "dashboard",
+    "kpi",
+    "metric",
+    "funnel",
+    "conversion",
+    "cohort",
+    "retention",
+    "segment",
+    "attribution",
+    "test",
+    "data",
+    "business",
+    "intelligence",
+    "blue",
+    "amber",
+    "highlights"
+   ],
+   "colors": {
+    "primary": "#1e40af",
+    "secondary": "#3b82f6",
+    "accent": "#d97706",
+    "background": "#f8fafc",
+    "foreground": "#1e3a8a",
+    "card": "#ffffff",
+    "muted": "#e9eef6",
+    "border": "#dbeafe"
+   }
+  },
+  {
+   "id": "healthcare-app",
+   "label": "Healthcare App",
+   "note": "Calm cyan + health green",
+   "keywords": [
+    "healthcare",
+    "app",
+    "clinic",
+    "health",
+    "medical",
+    "patient",
+    "calm",
+    "cyan",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0891b2",
+    "secondary": "#22d3ee",
+    "accent": "#059669",
+    "background": "#ecfeff",
+    "foreground": "#164e63",
+    "card": "#ffffff",
+    "muted": "#e8f1f6",
+    "border": "#a5f3fc"
+   }
+  },
+  {
+   "id": "educational-app",
+   "label": "Educational App",
+   "note": "Playful indigo + energetic orange",
+   "keywords": [
+    "educational",
+    "app",
+    "course",
+    "education",
+    "learning",
+    "school",
+    "training",
+    "playful",
+    "indigo",
+    "energetic",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#4f46e5",
+    "secondary": "#818cf8",
+    "accent": "#ea580c",
+    "background": "#eef2ff",
+    "foreground": "#1e1b4b",
+    "card": "#ffffff",
+    "muted": "#ebeef8",
+    "border": "#c7d2fe"
+   }
+  },
+  {
+   "id": "creative-agency",
+   "label": "Creative Agency",
+   "note": "Bold pink + cyan accent",
+   "keywords": [
+    "creative",
+    "agency",
+    "branding",
+    "identity",
+    "portfolio",
+    "logo",
+    "visual",
+    "rebrand",
+    "director",
+    "campaign",
+    "awards",
+    "award",
+    "winning",
+    "showreel",
+    "bold",
+    "pink",
+    "cyan",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#f472b6",
+    "accent": "#0891b2",
+    "background": "#fdf2f8",
+    "foreground": "#831843",
+    "card": "#ffffff",
+    "muted": "#f1eef5",
+    "border": "#fbcfe8"
+   }
+  },
+  {
+   "id": "portfolio-personal",
+   "label": "Portfolio/Personal",
+   "note": "Monochrome + blue accent",
+   "keywords": [
+    "portfolio",
+    "personal",
+    "creative",
+    "projects",
+    "showcase",
+    "work",
+    "monochrome",
+    "blue",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#18181b",
+    "secondary": "#3f3f46",
+    "accent": "#2563eb",
+    "background": "#fafafa",
+    "foreground": "#09090b",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#e4e4e7"
+   }
+  },
+  {
+   "id": "gaming",
+   "label": "Gaming",
+   "note": "Neon purple + rose action",
+   "keywords": [
+    "gaming",
+    "entertainment",
+    "esports",
+    "game",
+    "play",
+    "neon",
+    "purple",
+    "rose",
+    "action"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#f43f5e",
+    "background": "#0f0f23",
+    "foreground": "#e2e8f0",
+    "card": "#1e1c35",
+    "muted": "#27273b",
+    "border": "#4c1d95"
+   }
+  },
+  {
+   "id": "government-public-service",
+   "label": "Government/Public Service",
+   "note": "High contrast navy + blue",
+   "keywords": [
+    "government",
+    "public",
+    "service",
+    "civic",
+    "municipal",
+    "federal",
+    "citizen",
+    "administration",
+    "permit",
+    "tax",
+    "voter",
+    "transparency",
+    "regulation",
+    "high",
+    "contrast",
+    "navy",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#334155",
+    "accent": "#0369a1",
+    "background": "#f8fafc",
+    "foreground": "#020617",
+    "card": "#ffffff",
+    "muted": "#e8ecf1",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "fintech-crypto",
+   "label": "Fintech/Crypto",
+   "note": "Gold trust + purple tech",
+   "keywords": [
+    "fintech",
+    "crypto",
+    "banking",
+    "blockchain",
+    "defi",
+    "finance",
+    "money",
+    "nft",
+    "payment",
+    "web3",
+    "gold",
+    "trust",
+    "purple",
+    "tech"
+   ],
+   "colors": {
+    "primary": "#f59e0b",
+    "secondary": "#fbbf24",
+    "accent": "#8b5cf6",
+    "background": "#0f172a",
+    "foreground": "#f8fafc",
+    "card": "#222735",
+    "muted": "#272f42",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "social-media-app",
+   "label": "Social Media App",
+   "note": "Vibrant rose + engagement blue",
+   "keywords": [
+    "social",
+    "media",
+    "app",
+    "community",
+    "content",
+    "entertainment",
+    "network",
+    "sharing",
+    "streaming",
+    "users",
+    "video",
+    "vibrant",
+    "rose",
+    "engagement",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#e11d48",
+    "secondary": "#fb7185",
+    "accent": "#2563eb",
+    "background": "#fff1f2",
+    "foreground": "#881337",
+    "card": "#ffffff",
+    "muted": "#f0ecf2",
+    "border": "#fecdd3"
+   }
+  },
+  {
+   "id": "productivity-tool",
+   "label": "Productivity Tool",
+   "note": "Teal focus + action orange",
+   "keywords": [
+    "productivity",
+    "tool",
+    "collaboration",
+    "project",
+    "task",
+    "workflow",
+    "teal",
+    "focus",
+    "action",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#0d9488",
+    "secondary": "#14b8a6",
+    "accent": "#ea580c",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f4",
+    "border": "#99f6e4"
+   }
+  },
+  {
+   "id": "design-system-component-library",
+   "label": "Design System/Component Library",
+   "note": "Indigo brand + doc hierarchy",
+   "keywords": [
+    "design",
+    "system",
+    "component",
+    "library",
+    "indigo",
+    "brand",
+    "doc",
+    "hierarchy"
+   ],
+   "colors": {
+    "primary": "#4f46e5",
+    "secondary": "#6366f1",
+    "accent": "#ea580c",
+    "background": "#eef2ff",
+    "foreground": "#312e81",
+    "card": "#ffffff",
+    "muted": "#ebeef8",
+    "border": "#c7d2fe"
+   }
+  },
+  {
+   "id": "ai-chatbot-platform",
+   "label": "AI/Chatbot Platform",
+   "note": "AI purple + cyan interactions",
+   "keywords": [
+    "chatbot",
+    "platform",
+    "artificial",
+    "intelligence",
+    "automation",
+    "machine",
+    "learning",
+    "purple",
+    "cyan",
+    "interactions"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#0891b2",
+    "background": "#faf5ff",
+    "foreground": "#1e1b4b",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "nft-web3-platform",
+   "label": "NFT/Web3 Platform",
+   "note": "Purple tech + gold value",
+   "keywords": [
+    "nft",
+    "web3",
+    "platform",
+    "web",
+    "purple",
+    "tech",
+    "gold",
+    "value"
+   ],
+   "colors": {
+    "primary": "#8b5cf6",
+    "secondary": "#a78bfa",
+    "accent": "#fbbf24",
+    "background": "#0f0f23",
+    "foreground": "#f8fafc",
+    "card": "#1e1d35",
+    "muted": "#27273b",
+    "border": "#4c1d95"
+   }
+  },
+  {
+   "id": "creator-economy-platform",
+   "label": "Creator Economy Platform",
+   "note": "Creator pink + engagement orange",
+   "keywords": [
+    "creator",
+    "economy",
+    "platform",
+    "pink",
+    "engagement",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#f472b6",
+    "accent": "#ea580c",
+    "background": "#fdf2f8",
+    "foreground": "#831843",
+    "card": "#ffffff",
+    "muted": "#f1eef5",
+    "border": "#fbcfe8"
+   }
+  },
+  {
+   "id": "remote-work-collaboration-tool",
+   "label": "Remote Work/Collaboration Tool",
+   "note": "Calm indigo + success green",
+   "keywords": [
+    "remote",
+    "work",
+    "collaboration",
+    "tool",
+    "calm",
+    "indigo",
+    "success",
+    "green"
+   ],
+   "colors": {
+    "primary": "#6366f1",
+    "secondary": "#818cf8",
+    "accent": "#059669",
+    "background": "#f5f3ff",
+    "foreground": "#312e81",
+    "card": "#ffffff",
+    "muted": "#ebeff9",
+    "border": "#e0e7ff"
+   }
+  },
+  {
+   "id": "mental-health-app",
+   "label": "Mental Health App",
+   "note": "Calming lavender + wellness green",
+   "keywords": [
+    "mental",
+    "health",
+    "app",
+    "calming",
+    "lavender",
+    "wellness",
+    "green"
+   ],
+   "colors": {
+    "primary": "#8b5cf6",
+    "secondary": "#c4b5fd",
+    "accent": "#059669",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#edeff9",
+    "border": "#ede9fe"
+   }
+  },
+  {
+   "id": "pet-tech-app",
+   "label": "Pet Tech App",
+   "note": "Playful orange + trust blue",
+   "keywords": [
+    "pet",
+    "tech",
+    "app",
+    "playful",
+    "orange",
+    "trust",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#f97316",
+    "secondary": "#fb923c",
+    "accent": "#2563eb",
+    "background": "#fff7ed",
+    "foreground": "#9a3412",
+    "card": "#ffffff",
+    "muted": "#f1f0f0",
+    "border": "#fed7aa"
+   }
+  },
+  {
+   "id": "smart-home-iot-dashboard",
+   "label": "Smart Home/IoT Dashboard",
+   "note": "Dark tech + status green",
+   "keywords": [
+    "smart",
+    "home",
+    "iot",
+    "dashboard",
+    "admin",
+    "analytics",
+    "data",
+    "panel",
+    "dark",
+    "tech",
+    "status",
+    "green"
+   ],
+   "colors": {
+    "primary": "#1e293b",
+    "secondary": "#334155",
+    "accent": "#22c55e",
+    "background": "#0f172a",
+    "foreground": "#f8fafc",
+    "card": "#1b2336",
+    "muted": "#272f42",
+    "border": "#475569"
+   }
+  },
+  {
+   "id": "ev-charging-ecosystem",
+   "label": "EV/Charging Ecosystem",
+   "note": "Electric cyan + eco green",
+   "keywords": [
+    "charging",
+    "ecosystem",
+    "electric",
+    "cyan",
+    "eco",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0891b2",
+    "secondary": "#22d3ee",
+    "accent": "#16a34a",
+    "background": "#ecfeff",
+    "foreground": "#164e63",
+    "card": "#ffffff",
+    "muted": "#e8f1f6",
+    "border": "#a5f3fc"
+   }
+  },
+  {
+   "id": "subscription-box-service",
+   "label": "Subscription Box Service",
+   "note": "Excitement purple + urgency orange",
+   "keywords": [
+    "subscription",
+    "box",
+    "service",
+    "recurring",
+    "membership",
+    "unboxing",
+    "curated",
+    "plan",
+    "monthly",
+    "surprise",
+    "product",
+    "excitement",
+    "purple",
+    "urgency",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#d946ef",
+    "secondary": "#e879f9",
+    "accent": "#ea580c",
+    "background": "#fdf4ff",
+    "foreground": "#86198f",
+    "card": "#ffffff",
+    "muted": "#f0eef9",
+    "border": "#f5d0fe"
+   }
+  },
+  {
+   "id": "podcast-platform",
+   "label": "Podcast Platform",
+   "note": "Dark audio + warm accent",
+   "keywords": [
+    "podcast",
+    "platform",
+    "dark",
+    "audio",
+    "warm",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#1e1b4b",
+    "secondary": "#312e81",
+    "accent": "#f97316",
+    "background": "#0f0f23",
+    "foreground": "#f8fafc",
+    "card": "#1b1b30",
+    "muted": "#27273b",
+    "border": "#4338ca"
+   }
+  },
+  {
+   "id": "dating-app",
+   "label": "Dating App",
+   "note": "Romantic rose + warm orange",
+   "keywords": [
+    "dating",
+    "app",
+    "romantic",
+    "rose",
+    "warm",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#e11d48",
+    "secondary": "#fb7185",
+    "accent": "#ea580c",
+    "background": "#fff1f2",
+    "foreground": "#881337",
+    "card": "#ffffff",
+    "muted": "#f0ecf2",
+    "border": "#fecdd3"
+   }
+  },
+  {
+   "id": "micro-credentials-badges-platform",
+   "label": "Micro-Credentials/Badges Platform",
+   "note": "Trust blue + achievement gold",
+   "keywords": [
+    "micro",
+    "credentials",
+    "badges",
+    "platform",
+    "trust",
+    "blue",
+    "achievement",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#0369a1",
+    "secondary": "#0ea5e9",
+    "accent": "#a16207",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e7eff5",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "knowledge-base-documentation",
+   "label": "Knowledge Base/Documentation",
+   "note": "Neutral grey + link blue",
+   "keywords": [
+    "knowledge",
+    "base",
+    "documentation",
+    "neutral",
+    "grey",
+    "link",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#475569",
+    "secondary": "#64748b",
+    "accent": "#2563eb",
+    "background": "#f8fafc",
+    "foreground": "#1e293b",
+    "card": "#ffffff",
+    "muted": "#eaeff3",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "hyperlocal-services",
+   "label": "Hyperlocal Services",
+   "note": "Location green + action orange",
+   "keywords": [
+    "hyperlocal",
+    "services",
+    "local",
+    "neighborhood",
+    "nearby",
+    "community",
+    "zip",
+    "map",
+    "business",
+    "geo",
+    "target",
+    "city",
+    "location",
+    "green",
+    "action",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#ea580c",
+    "background": "#ecfdf5",
+    "foreground": "#064e3b",
+    "card": "#ffffff",
+    "muted": "#e8f1f3",
+    "border": "#a7f3d0"
+   }
+  },
+  {
+   "id": "beauty-spa-wellness-service",
+   "label": "Beauty/Spa/Wellness Service",
+   "note": "Soft pink + lavender luxury",
+   "keywords": [
+    "beauty",
+    "spa",
+    "wellness",
+    "service",
+    "salon",
+    "treatment",
+    "relaxation",
+    "massage",
+    "skincare",
+    "facial",
+    "aesthetic",
+    "self",
+    "care",
+    "pamper",
+    "soft",
+    "pink",
+    "lavender",
+    "luxury"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#f9a8d4",
+    "accent": "#8b5cf6",
+    "background": "#fdf2f8",
+    "foreground": "#831843",
+    "card": "#ffffff",
+    "muted": "#f1eef5",
+    "border": "#fbcfe8"
+   }
+  },
+  {
+   "id": "luxury-premium-brand",
+   "label": "Luxury/Premium Brand",
+   "note": "Premium black + gold accent",
+   "keywords": [
+    "luxury",
+    "premium",
+    "brand",
+    "elegant",
+    "exclusive",
+    "high",
+    "end",
+    "black",
+    "gold",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#1c1917",
+    "secondary": "#44403c",
+    "accent": "#a16207",
+    "background": "#fafaf9",
+    "foreground": "#0c0a09",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#d6d3d1"
+   }
+  },
+  {
+   "id": "restaurant-food-service",
+   "label": "Restaurant/Food Service",
+   "note": "Appetizing red + warm gold",
+   "keywords": [
+    "restaurant",
+    "food",
+    "service",
+    "menu",
+    "order",
+    "dining",
+    "reservation",
+    "delivery",
+    "cuisine",
+    "chef",
+    "table",
+    "takeaway",
+    "eatery",
+    "appetizing",
+    "red",
+    "warm",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#f87171",
+    "accent": "#a16207",
+    "background": "#fef2f2",
+    "foreground": "#450a0a",
+    "card": "#ffffff",
+    "muted": "#f0edf1",
+    "border": "#fecaca"
+   }
+  },
+  {
+   "id": "fitness-gym-app",
+   "label": "Fitness/Gym App",
+   "note": "Energy orange + success green",
+   "keywords": [
+    "fitness",
+    "gym",
+    "app",
+    "exercise",
+    "health",
+    "workout",
+    "energy",
+    "orange",
+    "success",
+    "green"
+   ],
+   "colors": {
+    "primary": "#f97316",
+    "secondary": "#fb923c",
+    "accent": "#22c55e",
+    "background": "#1f2937",
+    "foreground": "#f8fafc",
+    "card": "#313742",
+    "muted": "#37414f",
+    "border": "#374151"
+   }
+  },
+  {
+   "id": "real-estate-property",
+   "label": "Real Estate/Property",
+   "note": "Trust teal + professional blue",
+   "keywords": [
+    "real",
+    "estate",
+    "property",
+    "buy",
+    "housing",
+    "rent",
+    "trust",
+    "teal",
+    "professional",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#0f766e",
+    "secondary": "#14b8a6",
+    "accent": "#0369a1",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f0f3",
+    "border": "#99f6e4"
+   }
+  },
+  {
+   "id": "travel-tourism-agency",
+   "label": "Travel/Tourism Agency",
+   "note": "Sky blue + adventure orange",
+   "keywords": [
+    "travel",
+    "tourism",
+    "agency",
+    "vacation",
+    "flight",
+    "hotel",
+    "destination",
+    "adventure",
+    "cruise",
+    "safari",
+    "backpacking",
+    "guided",
+    "tour",
+    "holiday",
+    "package",
+    "sky",
+    "blue",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#0ea5e9",
+    "secondary": "#38bdf8",
+    "accent": "#ea580c",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e8f2f8",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "hotel-hospitality",
+   "label": "Hotel/Hospitality",
+   "note": "Luxury navy + gold service",
+   "keywords": [
+    "hotel",
+    "hospitality",
+    "luxury",
+    "navy",
+    "gold",
+    "service"
+   ],
+   "colors": {
+    "primary": "#1e3a8a",
+    "secondary": "#3b82f6",
+    "accent": "#a16207",
+    "background": "#f8fafc",
+    "foreground": "#1e40af",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "wedding-event-planning",
+   "label": "Wedding/Event Planning",
+   "note": "Romantic pink + elegant gold",
+   "keywords": [
+    "wedding",
+    "event",
+    "planning",
+    "conference",
+    "meetup",
+    "registration",
+    "ticket",
+    "romantic",
+    "pink",
+    "elegant",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#db2777",
+    "secondary": "#f472b6",
+    "accent": "#a16207",
+    "background": "#fdf2f8",
+    "foreground": "#831843",
+    "card": "#ffffff",
+    "muted": "#f0edf4",
+    "border": "#fbcfe8"
+   }
+  },
+  {
+   "id": "legal-services",
+   "label": "Legal Services",
+   "note": "Authority navy + trust gold",
+   "keywords": [
+    "legal",
+    "services",
+    "law",
+    "attorney",
+    "case",
+    "compliance",
+    "contract",
+    "court",
+    "firm",
+    "counsel",
+    "litigation",
+    "practice",
+    "area",
+    "jurisdiction",
+    "authority",
+    "navy",
+    "trust",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#1e3a8a",
+    "secondary": "#1e40af",
+    "accent": "#b45309",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "insurance-platform",
+   "label": "Insurance Platform",
+   "note": "Security blue + protected green",
+   "keywords": [
+    "insurance",
+    "platform",
+    "security",
+    "blue",
+    "protected",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0369a1",
+    "secondary": "#0ea5e9",
+    "accent": "#16a34a",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e7eff5",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "banking-traditional-finance",
+   "label": "Banking/Traditional Finance",
+   "note": "Trust navy + premium gold",
+   "keywords": [
+    "banking",
+    "traditional",
+    "finance",
+    "trust",
+    "navy",
+    "premium",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e3a8a",
+    "accent": "#a16207",
+    "background": "#f8fafc",
+    "foreground": "#020617",
+    "card": "#ffffff",
+    "muted": "#e8ecf1",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "online-course-e-learning",
+   "label": "Online Course/E-learning",
+   "note": "Progress teal + achievement orange",
+   "keywords": [
+    "online",
+    "course",
+    "learning",
+    "progress",
+    "teal",
+    "achievement",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#0d9488",
+    "secondary": "#2dd4bf",
+    "accent": "#ea580c",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f4",
+    "border": "#5eead4"
+   }
+  },
+  {
+   "id": "non-profit-charity",
+   "label": "Non-profit/Charity",
+   "note": "Compassion blue + action orange",
+   "keywords": [
+    "non",
+    "profit",
+    "charity",
+    "compassion",
+    "blue",
+    "action",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#0891b2",
+    "secondary": "#22d3ee",
+    "accent": "#ea580c",
+    "background": "#ecfeff",
+    "foreground": "#164e63",
+    "card": "#ffffff",
+    "muted": "#e8f1f6",
+    "border": "#a5f3fc"
+   }
+  },
+  {
+   "id": "music-streaming",
+   "label": "Music Streaming",
+   "note": "Dark audio + play green",
+   "keywords": [
+    "music",
+    "streaming",
+    "dark",
+    "audio",
+    "play",
+    "green"
+   ],
+   "colors": {
+    "primary": "#1e1b4b",
+    "secondary": "#4338ca",
+    "accent": "#22c55e",
+    "background": "#0f0f23",
+    "foreground": "#f8fafc",
+    "card": "#1b1b30",
+    "muted": "#27273b",
+    "border": "#312e81"
+   }
+  },
+  {
+   "id": "video-streaming-ott",
+   "label": "Video Streaming/OTT",
+   "note": "Cinema dark + play red",
+   "keywords": [
+    "video",
+    "streaming",
+    "ott",
+    "cinema",
+    "dark",
+    "play",
+    "red"
+   ],
+   "colors": {
+    "primary": "#0f0f23",
+    "secondary": "#1e1b4b",
+    "accent": "#e11d48",
+    "background": "#000000",
+    "foreground": "#f8fafc",
+    "card": "#0c0c0d",
+    "muted": "#181818",
+    "border": "#312e81"
+   }
+  },
+  {
+   "id": "job-board-recruitment",
+   "label": "Job Board/Recruitment",
+   "note": "Professional blue + success green",
+   "keywords": [
+    "job",
+    "board",
+    "recruitment",
+    "professional",
+    "blue",
+    "success",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0369a1",
+    "secondary": "#0ea5e9",
+    "accent": "#16a34a",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e7eff5",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "marketplace-p2p",
+   "label": "Marketplace (P2P)",
+   "note": "Trust purple + transaction green",
+   "keywords": [
+    "marketplace",
+    "p2p",
+    "buyers",
+    "listings",
+    "platform",
+    "sellers",
+    "trust",
+    "purple",
+    "transaction",
+    "green"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#16a34a",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "logistics-delivery",
+   "label": "Logistics/Delivery",
+   "note": "Tracking blue + delivery orange",
+   "keywords": [
+    "logistics",
+    "delivery",
+    "tracking",
+    "blue",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#ea580c",
+    "background": "#eff6ff",
+    "foreground": "#1e40af",
+    "card": "#ffffff",
+    "muted": "#e9eff8",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "agriculture-farm-tech",
+   "label": "Agriculture/Farm Tech",
+   "note": "Earth green + harvest gold",
+   "keywords": [
+    "agriculture",
+    "farm",
+    "tech",
+    "earth",
+    "green",
+    "harvest",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#15803d",
+    "secondary": "#22c55e",
+    "accent": "#a16207",
+    "background": "#f0fdf4",
+    "foreground": "#14532d",
+    "card": "#ffffff",
+    "muted": "#e8f0f1",
+    "border": "#bbf7d0"
+   }
+  },
+  {
+   "id": "construction-architecture",
+   "label": "Construction/Architecture",
+   "note": "Industrial grey + safety orange",
+   "keywords": [
+    "construction",
+    "architecture",
+    "industrial",
+    "grey",
+    "safety",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#64748b",
+    "secondary": "#94a3b8",
+    "accent": "#ea580c",
+    "background": "#f8fafc",
+    "foreground": "#334155",
+    "card": "#ffffff",
+    "muted": "#ebf0f5",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "automotive-car-dealership",
+   "label": "Automotive/Car Dealership",
+   "note": "Premium dark + action red",
+   "keywords": [
+    "automotive",
+    "car",
+    "dealership",
+    "premium",
+    "dark",
+    "action",
+    "red"
+   ],
+   "colors": {
+    "primary": "#1e293b",
+    "secondary": "#334155",
+    "accent": "#dc2626",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9edf1",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "photography-studio",
+   "label": "Photography Studio",
+   "note": "Pure black + white contrast",
+   "keywords": [
+    "photography",
+    "studio",
+    "pure",
+    "black",
+    "white",
+    "contrast"
+   ],
+   "colors": {
+    "primary": "#18181b",
+    "secondary": "#27272a",
+    "accent": "#f8fafc",
+    "background": "#000000",
+    "foreground": "#fafafa",
+    "card": "#0c0c0c",
+    "muted": "#181818",
+    "border": "#3f3f46"
+   }
+  },
+  {
+   "id": "coworking-space",
+   "label": "Coworking Space",
+   "note": "Energetic amber + booking blue",
+   "keywords": [
+    "coworking",
+    "space",
+    "energetic",
+    "amber",
+    "booking",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#f59e0b",
+    "secondary": "#fbbf24",
+    "accent": "#2563eb",
+    "background": "#fffbeb",
+    "foreground": "#78350f",
+    "card": "#ffffff",
+    "muted": "#f1f2ef",
+    "border": "#fde68a"
+   }
+  },
+  {
+   "id": "home-services-plumber-electrician",
+   "label": "Home Services (Plumber/Electrician)",
+   "note": "Professional blue + urgent orange",
+   "keywords": [
+    "home",
+    "services",
+    "plumber",
+    "electrician",
+    "hvac",
+    "handyman",
+    "repair",
+    "maintenance",
+    "emergency",
+    "leak",
+    "wiring",
+    "inspection",
+    "licensed",
+    "professional",
+    "blue",
+    "urgent",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#1e40af",
+    "secondary": "#3b82f6",
+    "accent": "#ea580c",
+    "background": "#eff6ff",
+    "foreground": "#1e3a8a",
+    "card": "#ffffff",
+    "muted": "#e9eef6",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "childcare-daycare",
+   "label": "Childcare/Daycare",
+   "note": "Soft pink + safe green",
+   "keywords": [
+    "childcare",
+    "daycare",
+    "soft",
+    "pink",
+    "safe",
+    "green"
+   ],
+   "colors": {
+    "primary": "#f472b6",
+    "secondary": "#fbcfe8",
+    "accent": "#16a34a",
+    "background": "#fdf2f8",
+    "foreground": "#9d174d",
+    "card": "#ffffff",
+    "muted": "#f1f0f6",
+    "border": "#fce7f3"
+   }
+  },
+  {
+   "id": "senior-care-elderly",
+   "label": "Senior Care/Elderly",
+   "note": "Calm blue + reassuring green",
+   "keywords": [
+    "senior",
+    "care",
+    "elderly",
+    "calm",
+    "blue",
+    "reassuring",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0369a1",
+    "secondary": "#38bdf8",
+    "accent": "#16a34a",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e7eff5",
+    "border": "#e0f2fe"
+   }
+  },
+  {
+   "id": "medical-clinic",
+   "label": "Medical Clinic",
+   "note": "Medical teal + health green",
+   "keywords": [
+    "medical",
+    "clinic",
+    "teal",
+    "health",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0891b2",
+    "secondary": "#22d3ee",
+    "accent": "#16a34a",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f6",
+    "border": "#ccfbf1"
+   }
+  },
+  {
+   "id": "pharmacy-drug-store",
+   "label": "Pharmacy/Drug Store",
+   "note": "Pharmacy green + trust blue",
+   "keywords": [
+    "pharmacy",
+    "drug",
+    "store",
+    "green",
+    "trust",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#15803d",
+    "secondary": "#22c55e",
+    "accent": "#0369a1",
+    "background": "#f0fdf4",
+    "foreground": "#14532d",
+    "card": "#ffffff",
+    "muted": "#e8f0f1",
+    "border": "#bbf7d0"
+   }
+  },
+  {
+   "id": "dental-practice",
+   "label": "Dental Practice",
+   "note": "Fresh blue + smile yellow",
+   "keywords": [
+    "dental",
+    "practice",
+    "fresh",
+    "blue",
+    "smile",
+    "yellow"
+   ],
+   "colors": {
+    "primary": "#0ea5e9",
+    "secondary": "#38bdf8",
+    "accent": "#0ea5e9",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e8f2f8",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "veterinary-clinic",
+   "label": "Veterinary Clinic",
+   "note": "Caring teal + warm orange",
+   "keywords": [
+    "veterinary",
+    "clinic",
+    "caring",
+    "teal",
+    "warm",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#0d9488",
+    "secondary": "#14b8a6",
+    "accent": "#ea580c",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f4",
+    "border": "#99f6e4"
+   }
+  },
+  {
+   "id": "florist-plant-shop",
+   "label": "Florist/Plant Shop",
+   "note": "Natural green + floral pink",
+   "keywords": [
+    "florist",
+    "plant",
+    "shop",
+    "natural",
+    "green",
+    "floral",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#15803d",
+    "secondary": "#22c55e",
+    "accent": "#ec4899",
+    "background": "#f0fdf4",
+    "foreground": "#14532d",
+    "card": "#ffffff",
+    "muted": "#e8f0f1",
+    "border": "#bbf7d0"
+   }
+  },
+  {
+   "id": "bakery-cafe",
+   "label": "Bakery/Cafe",
+   "note": "Warm brown + cream white",
+   "keywords": [
+    "bakery",
+    "cafe",
+    "warm",
+    "brown",
+    "cream",
+    "white"
+   ],
+   "colors": {
+    "primary": "#92400e",
+    "secondary": "#b45309",
+    "accent": "#92400e",
+    "background": "#fef3c7",
+    "foreground": "#78350f",
+    "card": "#ffffff",
+    "muted": "#edeef0",
+    "border": "#fde68a"
+   }
+  },
+  {
+   "id": "brewery-winery",
+   "label": "Brewery/Winery",
+   "note": "Deep burgundy + craft gold",
+   "keywords": [
+    "brewery",
+    "winery",
+    "deep",
+    "burgundy",
+    "craft",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#7c2d12",
+    "secondary": "#b91c1c",
+    "accent": "#a16207",
+    "background": "#fef2f2",
+    "foreground": "#450a0a",
+    "card": "#ffffff",
+    "muted": "#ecedf0",
+    "border": "#fecaca"
+   }
+  },
+  {
+   "id": "airline",
+   "label": "Airline",
+   "note": "Sky blue + booking orange",
+   "keywords": [
+    "airline",
+    "aviation",
+    "flight",
+    "travel",
+    "booking",
+    "airport",
+    "flying",
+    "sky",
+    "blue",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#1e3a8a",
+    "secondary": "#3b82f6",
+    "accent": "#ea580c",
+    "background": "#eff6ff",
+    "foreground": "#1e40af",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "news-media-platform",
+   "label": "News/Media Platform",
+   "note": "Breaking red + link blue",
+   "keywords": [
+    "news",
+    "media",
+    "platform",
+    "content",
+    "entertainment",
+    "streaming",
+    "video",
+    "breaking",
+    "red",
+    "link",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#ef4444",
+    "accent": "#1e40af",
+    "background": "#fef2f2",
+    "foreground": "#450a0a",
+    "card": "#ffffff",
+    "muted": "#f0edf1",
+    "border": "#fecaca"
+   }
+  },
+  {
+   "id": "magazine-blog",
+   "label": "Magazine/Blog",
+   "note": "Editorial black + accent pink",
+   "keywords": [
+    "magazine",
+    "blog",
+    "articles",
+    "content",
+    "posts",
+    "writing",
+    "editorial",
+    "black",
+    "accent",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#18181b",
+    "secondary": "#3f3f46",
+    "accent": "#ec4899",
+    "background": "#fafafa",
+    "foreground": "#09090b",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#e4e4e7"
+   }
+  },
+  {
+   "id": "freelancer-platform",
+   "label": "Freelancer Platform",
+   "note": "Creative indigo + hire green",
+   "keywords": [
+    "freelancer",
+    "platform",
+    "creative",
+    "indigo",
+    "hire",
+    "green"
+   ],
+   "colors": {
+    "primary": "#6366f1",
+    "secondary": "#818cf8",
+    "accent": "#16a34a",
+    "background": "#eef2ff",
+    "foreground": "#312e81",
+    "card": "#ffffff",
+    "muted": "#ebeff9",
+    "border": "#c7d2fe"
+   }
+  },
+  {
+   "id": "marketing-agency",
+   "label": "Marketing Agency",
+   "note": "Bold pink + creative cyan",
+   "keywords": [
+    "marketing",
+    "agency",
+    "campaign",
+    "ads",
+    "growth",
+    "roi",
+    "seo",
+    "sem",
+    "ppc",
+    "social",
+    "media",
+    "conversion",
+    "funnel",
+    "test",
+    "attribution",
+    "performance",
+    "bold",
+    "pink",
+    "creative",
+    "cyan"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#f472b6",
+    "accent": "#0891b2",
+    "background": "#fdf2f8",
+    "foreground": "#831843",
+    "card": "#ffffff",
+    "muted": "#f1eef5",
+    "border": "#fbcfe8"
+   }
+  },
+  {
+   "id": "event-management",
+   "label": "Event Management",
+   "note": "Excitement purple + action orange",
+   "keywords": [
+    "event",
+    "management",
+    "conference",
+    "meetup",
+    "registration",
+    "ticket",
+    "excitement",
+    "purple",
+    "action",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#ea580c",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "membership-community",
+   "label": "Membership/Community",
+   "note": "Community purple + join green",
+   "keywords": [
+    "membership",
+    "community",
+    "purple",
+    "join",
+    "green"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#16a34a",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "newsletter-platform",
+   "label": "Newsletter Platform",
+   "note": "Trust blue + subscribe orange",
+   "keywords": [
+    "newsletter",
+    "platform",
+    "trust",
+    "blue",
+    "subscribe",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#0369a1",
+    "secondary": "#0ea5e9",
+    "accent": "#ea580c",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e7eff5",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "digital-products-downloads",
+   "label": "Digital Products/Downloads",
+   "note": "Digital indigo + buy green",
+   "keywords": [
+    "digital",
+    "products",
+    "downloads",
+    "indigo",
+    "buy",
+    "green"
+   ],
+   "colors": {
+    "primary": "#6366f1",
+    "secondary": "#818cf8",
+    "accent": "#16a34a",
+    "background": "#eef2ff",
+    "foreground": "#312e81",
+    "card": "#ffffff",
+    "muted": "#ebeff9",
+    "border": "#c7d2fe"
+   }
+  },
+  {
+   "id": "church-religious-organization",
+   "label": "Church/Religious Organization",
+   "note": "Spiritual purple + warm gold",
+   "keywords": [
+    "church",
+    "religious",
+    "organization",
+    "spiritual",
+    "purple",
+    "warm",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#a16207",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "sports-team-club",
+   "label": "Sports Team/Club",
+   "note": "Team red + championship gold",
+   "keywords": [
+    "sports",
+    "team",
+    "club",
+    "red",
+    "championship",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#ef4444",
+    "accent": "#dc2626",
+    "background": "#fef2f2",
+    "foreground": "#7f1d1d",
+    "card": "#ffffff",
+    "muted": "#f0edf1",
+    "border": "#fecaca"
+   }
+  },
+  {
+   "id": "museum-gallery",
+   "label": "Museum/Gallery",
+   "note": "Gallery black + white space",
+   "keywords": [
+    "museum",
+    "gallery",
+    "black",
+    "white",
+    "space"
+   ],
+   "colors": {
+    "primary": "#18181b",
+    "secondary": "#27272a",
+    "accent": "#18181b",
+    "background": "#fafafa",
+    "foreground": "#09090b",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#e4e4e7"
+   }
+  },
+  {
+   "id": "theater-cinema",
+   "label": "Theater/Cinema",
+   "note": "Dramatic dark + spotlight gold",
+   "keywords": [
+    "theater",
+    "cinema",
+    "dramatic",
+    "dark",
+    "spotlight",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#1e1b4b",
+    "secondary": "#312e81",
+    "accent": "#ca8a04",
+    "background": "#0f0f23",
+    "foreground": "#f8fafc",
+    "card": "#1b1b30",
+    "muted": "#27273b",
+    "border": "#4338ca"
+   }
+  },
+  {
+   "id": "language-learning-app",
+   "label": "Language Learning App",
+   "note": "Learning indigo + progress green",
+   "keywords": [
+    "language",
+    "learning",
+    "app",
+    "indigo",
+    "progress",
+    "green"
+   ],
+   "colors": {
+    "primary": "#4f46e5",
+    "secondary": "#818cf8",
+    "accent": "#16a34a",
+    "background": "#eef2ff",
+    "foreground": "#312e81",
+    "card": "#ffffff",
+    "muted": "#ebeef8",
+    "border": "#c7d2fe"
+   }
+  },
+  {
+   "id": "coding-bootcamp",
+   "label": "Coding Bootcamp",
+   "note": "Terminal dark + success green",
+   "keywords": [
+    "coding",
+    "bootcamp",
+    "terminal",
+    "dark",
+    "success",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#22c55e",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "cybersecurity-platform",
+   "label": "Cybersecurity Platform",
+   "note": "Matrix green + alert red",
+   "keywords": [
+    "cybersecurity",
+    "platform",
+    "cyber",
+    "security",
+    "matrix",
+    "green",
+    "alert",
+    "red"
+   ],
+   "colors": {
+    "primary": "#00ff41",
+    "secondary": "#0d0d0d",
+    "accent": "#ff3333",
+    "background": "#000000",
+    "foreground": "#e0e0e0",
+    "card": "#0c130e",
+    "muted": "#181818",
+    "border": "#1f1f1f"
+   }
+  },
+  {
+   "id": "developer-tool-ide",
+   "label": "Developer Tool / IDE",
+   "note": "Code dark + run green",
+   "keywords": [
+    "developer",
+    "tool",
+    "ide",
+    "dev",
+    "code",
+    "dark",
+    "run",
+    "green"
+   ],
+   "colors": {
+    "primary": "#1e293b",
+    "secondary": "#334155",
+    "accent": "#22c55e",
+    "background": "#0f172a",
+    "foreground": "#f8fafc",
+    "card": "#1b2336",
+    "muted": "#272f42",
+    "border": "#475569"
+   }
+  },
+  {
+   "id": "biotech-life-sciences",
+   "label": "Biotech / Life Sciences",
+   "note": "DNA blue + life green",
+   "keywords": [
+    "biotech",
+    "life",
+    "sciences",
+    "biology",
+    "science",
+    "dna",
+    "blue",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0ea5e9",
+    "secondary": "#0284c7",
+    "accent": "#059669",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e8f2f8",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "space-tech-aerospace",
+   "label": "Space Tech / Aerospace",
+   "note": "Star white + launch blue",
+   "keywords": [
+    "space",
+    "tech",
+    "aerospace",
+    "star",
+    "white",
+    "launch",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#f8fafc",
+    "secondary": "#94a3b8",
+    "accent": "#3b82f6",
+    "background": "#0b0b10",
+    "foreground": "#f8fafc",
+    "card": "#1e1e23",
+    "muted": "#232328",
+    "border": "#1e293b"
+   }
+  },
+  {
+   "id": "architecture-interior",
+   "label": "Architecture / Interior",
+   "note": "Minimal black + accent gold",
+   "keywords": [
+    "architecture",
+    "interior",
+    "design",
+    "minimal",
+    "black",
+    "accent",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#171717",
+    "secondary": "#404040",
+    "accent": "#a16207",
+    "background": "#ffffff",
+    "foreground": "#171717",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#e5e5e5"
+   }
+  },
+  {
+   "id": "quantum-computing-interface",
+   "label": "Quantum Computing Interface",
+   "note": "Quantum cyan + interference purple",
+   "keywords": [
+    "quantum",
+    "computing",
+    "interface",
+    "physics",
+    "qubit",
+    "future",
+    "science",
+    "cyan",
+    "interference",
+    "purple"
+   ],
+   "colors": {
+    "primary": "#00ffff",
+    "secondary": "#7b61ff",
+    "accent": "#ff00ff",
+    "background": "#050510",
+    "foreground": "#e0e0ff",
+    "card": "#101823",
+    "muted": "#1d1d28",
+    "border": "#333344"
+   }
+  },
+  {
+   "id": "biohacking-longevity-app",
+   "label": "Biohacking / Longevity App",
+   "note": "Bio red/blue + vitality green",
+   "keywords": [
+    "biohacking",
+    "longevity",
+    "app",
+    "health",
+    "tracking",
+    "wellness",
+    "science",
+    "bio",
+    "red",
+    "blue",
+    "vitality",
+    "green"
+   ],
+   "colors": {
+    "primary": "#ff4d4d",
+    "secondary": "#4d94ff",
+    "accent": "#059669",
+    "background": "#f5f5f7",
+    "foreground": "#1c1c1e",
+    "card": "#ffffff",
+    "muted": "#f2eef2",
+    "border": "#e5e5ea"
+   }
+  },
+  {
+   "id": "autonomous-drone-fleet-manager",
+   "label": "Autonomous Drone Fleet Manager",
+   "note": "Terminal green + alert red",
+   "keywords": [
+    "autonomous",
+    "drone",
+    "fleet",
+    "manager",
+    "aerial",
+    "logistics",
+    "robotics",
+    "terminal",
+    "green",
+    "alert",
+    "red"
+   ],
+   "colors": {
+    "primary": "#00ff41",
+    "secondary": "#008f11",
+    "accent": "#ff3333",
+    "background": "#0d1117",
+    "foreground": "#e6edf3",
+    "card": "#182424",
+    "muted": "#25292f",
+    "border": "#30363d"
+   }
+  },
+  {
+   "id": "generative-art-platform",
+   "label": "Generative Art Platform",
+   "note": "Canvas neutral + creative pink",
+   "keywords": [
+    "generative",
+    "art",
+    "platform",
+    "creative",
+    "gallery",
+    "canvas",
+    "neutral",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#18181b",
+    "secondary": "#3f3f46",
+    "accent": "#ec4899",
+    "background": "#fafafa",
+    "foreground": "#09090b",
+    "card": "#ffffff",
+    "muted": "#e8ecf0",
+    "border": "#e4e4e7"
+   }
+  },
+  {
+   "id": "spatial-computing-os-app",
+   "label": "Spatial Computing OS / App",
+   "note": "Glass white + system blue",
+   "keywords": [
+    "spatial",
+    "computing",
+    "app",
+    "vision",
+    "immersive",
+    "mixed",
+    "reality",
+    "glass",
+    "white",
+    "system",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#ffffff",
+    "secondary": "#e5e5e5",
+    "accent": "#ffffff",
+    "background": "#888888",
+    "foreground": "#000000",
+    "card": "#999999",
+    "muted": "#e5e7eb",
+    "border": "#cccccc"
+   }
+  },
+  {
+   "id": "sustainable-energy-climate-tech",
+   "label": "Sustainable Energy / Climate Tech",
+   "note": "Nature green + solar gold",
+   "keywords": [
+    "sustainable",
+    "energy",
+    "climate",
+    "tech",
+    "green",
+    "carbon",
+    "nature",
+    "solar",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#059669",
+    "background": "#ecfdf5",
+    "foreground": "#064e3b",
+    "card": "#ffffff",
+    "muted": "#e8f1f3",
+    "border": "#a7f3d0"
+   }
+  },
+  {
+   "id": "chat-and-messaging-app",
+   "label": "Chat & Messaging App",
+   "note": "Messenger blue + online green",
+   "keywords": [
+    "chat",
+    "messaging",
+    "app",
+    "message",
+    "messenger",
+    "realtime",
+    "conversation",
+    "inbox",
+    "whatsapp",
+    "telegram",
+    "blue",
+    "online",
+    "green"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#6366f1",
+    "accent": "#059669",
+    "background": "#ffffff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "notes-and-writing-app",
+   "label": "Notes & Writing App",
+   "note": "Warm ink + amber accent on cream",
+   "keywords": [
+    "notes",
+    "writing",
+    "app",
+    "memo",
+    "editor",
+    "notebook",
+    "markdown",
+    "journal",
+    "notion",
+    "obsidian",
+    "warm",
+    "ink",
+    "amber",
+    "accent",
+    "cream"
+   ],
+   "colors": {
+    "primary": "#78716c",
+    "secondary": "#a8a29e",
+    "accent": "#d97706",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f6f6f6",
+    "border": "#eeeded"
+   }
+  },
+  {
+   "id": "habit-tracker",
+   "label": "Habit Tracker",
+   "note": "Streak amber + habit green",
+   "keywords": [
+    "habit",
+    "tracker",
+    "streak",
+    "routine",
+    "daily",
+    "goals",
+    "consistency",
+    "discipline",
+    "amber",
+    "green"
+   ],
+   "colors": {
+    "primary": "#d97706",
+    "secondary": "#f59e0b",
+    "accent": "#059669",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf6f0",
+    "border": "#faeee1"
+   }
+  },
+  {
+   "id": "food-delivery-on-demand",
+   "label": "Food Delivery / On-Demand",
+   "note": "Appetizing orange + trust blue",
+   "keywords": [
+    "food",
+    "delivery",
+    "demand",
+    "order",
+    "uber",
+    "eats",
+    "doordash",
+    "takeout",
+    "courier",
+    "appetizing",
+    "orange",
+    "trust",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#ea580c",
+    "secondary": "#f97316",
+    "accent": "#2563eb",
+    "background": "#fff7ed",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fdf4f0",
+    "border": "#fceae1"
+   }
+  },
+  {
+   "id": "recipe-and-cooking-app",
+   "label": "Recipe & Cooking App",
+   "note": "Warm terracotta + fresh green",
+   "keywords": [
+    "recipe",
+    "cooking",
+    "app",
+    "food",
+    "kitchen",
+    "cookbook",
+    "meal",
+    "ingredient",
+    "chef",
+    "warm",
+    "terracotta",
+    "fresh",
+    "green"
+   ],
+   "colors": {
+    "primary": "#9a3412",
+    "secondary": "#c2410c",
+    "accent": "#059669",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f8f2f0",
+    "border": "#f2e6e2"
+   }
+  },
+  {
+   "id": "meditation-and-mindfulness",
+   "label": "Meditation & Mindfulness",
+   "note": "Calm lavender + mindful green",
+   "keywords": [
+    "meditation",
+    "mindfulness",
+    "calm",
+    "breathe",
+    "wellness",
+    "relaxation",
+    "sleep",
+    "headspace",
+    "lavender",
+    "mindful",
+    "green"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#8b5cf6",
+    "accent": "#059669",
+    "background": "#faf5ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f7f3fd",
+    "border": "#efe7fc"
+   }
+  },
+  {
+   "id": "weather-app",
+   "label": "Weather App",
+   "note": "Sky blue + sun amber",
+   "keywords": [
+    "weather",
+    "app",
+    "forecast",
+    "temperature",
+    "climate",
+    "rain",
+    "sun",
+    "location",
+    "humidity",
+    "sky",
+    "blue",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#0284c7",
+    "secondary": "#0ea5e9",
+    "accent": "#f59e0b",
+    "background": "#f0f9ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#eff7fb",
+    "border": "#e0f0f8"
+   }
+  },
+  {
+   "id": "diary-and-journal-app",
+   "label": "Diary & Journal App",
+   "note": "Warm journal brown + ink violet",
+   "keywords": [
+    "diary",
+    "journal",
+    "app",
+    "personal",
+    "daily",
+    "reflection",
+    "mood",
+    "gratitude",
+    "writing",
+    "warm",
+    "brown",
+    "ink",
+    "violet"
+   ],
+   "colors": {
+    "primary": "#92400e",
+    "secondary": "#a16207",
+    "accent": "#6366f1",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f8f3f0",
+    "border": "#f1e8e2"
+   }
+  },
+  {
+   "id": "crm-and-client-management",
+   "label": "CRM & Client Management",
+   "note": "Professional blue + deal green",
+   "keywords": [
+    "crm",
+    "client",
+    "management",
+    "customer",
+    "sales",
+    "pipeline",
+    "contact",
+    "lead",
+    "deal",
+    "hubspot",
+    "professional",
+    "blue",
+    "green"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#059669",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "inventory-and-stock-management",
+   "label": "Inventory & Stock Management",
+   "note": "Industrial slate + stock green",
+   "keywords": [
+    "inventory",
+    "stock",
+    "management",
+    "warehouse",
+    "product",
+    "barcode",
+    "supply",
+    "sku",
+    "industrial",
+    "slate",
+    "green"
+   ],
+   "colors": {
+    "primary": "#334155",
+    "secondary": "#475569",
+    "accent": "#059669",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f2f3f4",
+    "border": "#e6e8ea"
+   }
+  },
+  {
+   "id": "flashcard-and-study-tool",
+   "label": "Flashcard & Study Tool",
+   "note": "Study purple + correct green",
+   "keywords": [
+    "flashcard",
+    "study",
+    "tool",
+    "quiz",
+    "spaced",
+    "repetition",
+    "anki",
+    "learn",
+    "memory",
+    "exam",
+    "purple",
+    "correct",
+    "green"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#8b5cf6",
+    "accent": "#059669",
+    "background": "#faf5ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f7f3fd",
+    "border": "#efe7fc"
+   }
+  },
+  {
+   "id": "booking-and-appointment-app",
+   "label": "Booking & Appointment App",
+   "note": "Calendar blue + available green",
+   "keywords": [
+    "booking",
+    "appointment",
+    "app",
+    "schedule",
+    "calendar",
+    "reservation",
+    "slot",
+    "service",
+    "blue",
+    "available",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0284c7",
+    "secondary": "#0ea5e9",
+    "accent": "#059669",
+    "background": "#f0f9ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#eff7fb",
+    "border": "#e0f0f8"
+   }
+  },
+  {
+   "id": "invoice-and-billing-tool",
+   "label": "Invoice & Billing Tool",
+   "note": "Navy professional + paid green",
+   "keywords": [
+    "invoice",
+    "billing",
+    "tool",
+    "payment",
+    "receipt",
+    "freelance",
+    "estimate",
+    "quote",
+    "accounting",
+    "navy",
+    "professional",
+    "paid",
+    "green"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#2563eb",
+    "accent": "#059669",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f3f5",
+    "border": "#e4e7eb"
+   }
+  },
+  {
+   "id": "grocery-and-shopping-list",
+   "label": "Grocery & Shopping List",
+   "note": "Fresh green + food amber",
+   "keywords": [
+    "grocery",
+    "shopping",
+    "list",
+    "supermarket",
+    "checklist",
+    "pantry",
+    "meal",
+    "plan",
+    "buy",
+    "fresh",
+    "green",
+    "food",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#d97706",
+    "background": "#ecfdf5",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f0f8f6",
+    "border": "#e1f2ed"
+   }
+  },
+  {
+   "id": "parenting-and-baby-tracker",
+   "label": "Parenting & Baby Tracker",
+   "note": "Soft pink + trust blue",
+   "keywords": [
+    "parenting",
+    "baby",
+    "tracker",
+    "child",
+    "feeding",
+    "sleep",
+    "diaper",
+    "milestone",
+    "family",
+    "newborn",
+    "soft",
+    "pink",
+    "trust",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#f472b6",
+    "accent": "#0284c7",
+    "background": "#fdf2f8",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fdf4f8",
+    "border": "#fce9f2"
+   }
+  },
+  {
+   "id": "scanner-and-document-manager",
+   "label": "Scanner & Document Manager",
+   "note": "Document grey + scan blue",
+   "keywords": [
+    "scanner",
+    "document",
+    "manager",
+    "ocr",
+    "pdf",
+    "scan",
+    "camera",
+    "file",
+    "archive",
+    "digitize",
+    "grey",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#1e293b",
+    "secondary": "#334155",
+    "accent": "#2563eb",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f2f3",
+    "border": "#e4e5e7"
+   }
+  },
+  {
+   "id": "calendar-and-scheduling-app",
+   "label": "Calendar & Scheduling App",
+   "note": "Calendar blue + event green",
+   "keywords": [
+    "calendar",
+    "scheduling",
+    "app",
+    "planner",
+    "agenda",
+    "events",
+    "reminder",
+    "appointment",
+    "organize",
+    "date",
+    "sync",
+    "blue",
+    "event",
+    "green"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#059669",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "expense-splitter-bill-split",
+   "label": "Expense Splitter / Bill Split",
+   "note": "Balance green + owe red",
+   "keywords": [
+    "expense",
+    "splitter",
+    "bill",
+    "split",
+    "share",
+    "friends",
+    "group",
+    "settle",
+    "debt",
+    "payment",
+    "owe",
+    "balance",
+    "green",
+    "red"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#dc2626",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f0f8f6",
+    "border": "#e1f2ed"
+   }
+  },
+  {
+   "id": "voice-recorder-and-memo",
+   "label": "Voice Recorder & Memo",
+   "note": "Recording red + waveform blue",
+   "keywords": [
+    "voice",
+    "recorder",
+    "memo",
+    "audio",
+    "transcription",
+    "dictate",
+    "recording",
+    "microphone",
+    "note",
+    "otter",
+    "red",
+    "waveform",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#ef4444",
+    "accent": "#2563eb",
+    "background": "#ffffff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf1f1",
+    "border": "#fae4e4"
+   }
+  },
+  {
+   "id": "bookmark-and-read-later",
+   "label": "Bookmark & Read-Later",
+   "note": "Warm amber + link blue",
+   "keywords": [
+    "bookmark",
+    "read",
+    "later",
+    "save",
+    "article",
+    "pocket",
+    "link",
+    "reading",
+    "archive",
+    "collection",
+    "raindrop",
+    "warm",
+    "amber",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#d97706",
+    "secondary": "#f59e0b",
+    "accent": "#2563eb",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf6f0",
+    "border": "#faeee1"
+   }
+  },
+  {
+   "id": "translator-app",
+   "label": "Translator App",
+   "note": "Global blue + teal + accent orange",
+   "keywords": [
+    "translator",
+    "app",
+    "translate",
+    "language",
+    "text",
+    "voice",
+    "ocr",
+    "dictionary",
+    "multilingual",
+    "real",
+    "time",
+    "detect",
+    "deepl",
+    "global",
+    "blue",
+    "teal",
+    "accent",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#0891b2",
+    "accent": "#ea580c",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "file-manager-and-transfer",
+   "label": "File Manager & Transfer",
+   "note": "Folder blue + file amber",
+   "keywords": [
+    "file",
+    "manager",
+    "transfer",
+    "folder",
+    "document",
+    "storage",
+    "cloud",
+    "share",
+    "organize",
+    "compress",
+    "blue",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#d97706",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "email-client",
+   "label": "Email Client",
+   "note": "Inbox blue + priority red",
+   "keywords": [
+    "email",
+    "client",
+    "mail",
+    "inbox",
+    "compose",
+    "thread",
+    "newsletter",
+    "filter",
+    "reply",
+    "gmail",
+    "spark",
+    "superhuman",
+    "blue",
+    "priority",
+    "red"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#dc2626",
+    "background": "#ffffff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "casual-puzzle-game",
+   "label": "Casual Puzzle Game",
+   "note": "Cheerful pink + reward gold",
+   "keywords": [
+    "casual",
+    "puzzle",
+    "game",
+    "match",
+    "brain",
+    "relaxing",
+    "level",
+    "tiles",
+    "logic",
+    "block",
+    "three",
+    "cheerful",
+    "pink",
+    "reward",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#8b5cf6",
+    "accent": "#f59e0b",
+    "background": "#fdf2f8",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fdf4f8",
+    "border": "#fce9f2"
+   }
+  },
+  {
+   "id": "trivia-and-quiz-game",
+   "label": "Trivia & Quiz Game",
+   "note": "Quiz blue + gold leaderboard",
+   "keywords": [
+    "trivia",
+    "quiz",
+    "game",
+    "knowledge",
+    "question",
+    "answer",
+    "challenge",
+    "leaderboard",
+    "fact",
+    "brain",
+    "compete",
+    "blue",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#7c3aed",
+    "accent": "#f59e0b",
+    "background": "#eff6ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "idle-and-clicker-game",
+   "label": "Idle & Clicker Game",
+   "note": "Coin gold + prestige purple",
+   "keywords": [
+    "idle",
+    "clicker",
+    "game",
+    "incremental",
+    "passive",
+    "cookie",
+    "adventure",
+    "progress",
+    "offline",
+    "collect",
+    "prestige",
+    "coin",
+    "gold",
+    "purple"
+   ],
+   "colors": {
+    "primary": "#d97706",
+    "secondary": "#f59e0b",
+    "accent": "#7c3aed",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf6f0",
+    "border": "#faeee1"
+   }
+  },
+  {
+   "id": "word-and-crossword-game",
+   "label": "Word & Crossword Game",
+   "note": "Word green + letter amber",
+   "keywords": [
+    "word",
+    "crossword",
+    "game",
+    "wordle",
+    "spelling",
+    "vocabulary",
+    "letters",
+    "grid",
+    "puzzle",
+    "dictionary",
+    "daily",
+    "green",
+    "letter",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#15803d",
+    "secondary": "#059669",
+    "accent": "#d97706",
+    "background": "#ffffff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f0f7f3",
+    "border": "#e2efe7"
+   }
+  },
+  {
+   "id": "meme-and-sticker-maker",
+   "label": "Meme & Sticker Maker",
+   "note": "Viral pink + comedy yellow + share blue",
+   "keywords": [
+    "meme",
+    "sticker",
+    "maker",
+    "funny",
+    "caption",
+    "template",
+    "edit",
+    "share",
+    "viral",
+    "emoji",
+    "creator",
+    "reaction",
+    "pink",
+    "comedy",
+    "yellow",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#ec4899",
+    "secondary": "#f59e0b",
+    "accent": "#2563eb",
+    "background": "#ffffff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fdf4f8",
+    "border": "#fce9f2"
+   }
+  },
+  {
+   "id": "ai-photo-and-avatar-generator",
+   "label": "AI Photo & Avatar Generator",
+   "note": "AI purple + generation pink",
+   "keywords": [
+    "photo",
+    "avatar",
+    "generator",
+    "lensa",
+    "portrait",
+    "generate",
+    "selfie",
+    "style",
+    "filter",
+    "prisma",
+    "art",
+    "purple",
+    "generation",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#6366f1",
+    "accent": "#ec4899",
+    "background": "#faf5ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f7f3fd",
+    "border": "#efe7fc"
+   }
+  },
+  {
+   "id": "link-in-bio-page-builder",
+   "label": "Link-in-Bio Page Builder",
+   "note": "Brand blue + creator purple",
+   "keywords": [
+    "link",
+    "bio",
+    "page",
+    "builder",
+    "linktree",
+    "personal",
+    "creator",
+    "social",
+    "portfolio",
+    "profile",
+    "landing",
+    "custom",
+    "brand",
+    "blue",
+    "purple"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#7c3aed",
+    "accent": "#ec4899",
+    "background": "#ffffff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "wardrobe-and-outfit-planner",
+   "label": "Wardrobe & Outfit Planner",
+   "note": "Fashion rose + gold accent",
+   "keywords": [
+    "wardrobe",
+    "outfit",
+    "planner",
+    "fashion",
+    "clothes",
+    "closet",
+    "style",
+    "wear",
+    "plan",
+    "capsule",
+    "ootd",
+    "lookbook",
+    "rose",
+    "gold",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#be185d",
+    "secondary": "#ec4899",
+    "accent": "#d97706",
+    "background": "#fdf2f8",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fbf1f5",
+    "border": "#f7e3eb"
+   }
+  },
+  {
+   "id": "plant-care-tracker",
+   "label": "Plant Care Tracker",
+   "note": "Nature green + sun yellow",
+   "keywords": [
+    "plant",
+    "care",
+    "tracker",
+    "water",
+    "garden",
+    "reminder",
+    "species",
+    "photo",
+    "grow",
+    "health",
+    "planta",
+    "nature",
+    "green",
+    "sun",
+    "yellow"
+   ],
+   "colors": {
+    "primary": "#15803d",
+    "secondary": "#059669",
+    "accent": "#d97706",
+    "background": "#f0fdf4",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f0f7f3",
+    "border": "#e2efe7"
+   }
+  },
+  {
+   "id": "book-and-reading-tracker",
+   "label": "Book & Reading Tracker",
+   "note": "Book brown + page amber",
+   "keywords": [
+    "book",
+    "reading",
+    "tracker",
+    "goodreads",
+    "library",
+    "shelf",
+    "progress",
+    "review",
+    "notes",
+    "goal",
+    "literature",
+    "brown",
+    "page",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#78716c",
+    "secondary": "#92400e",
+    "accent": "#d97706",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f6f6f6",
+    "border": "#eeeded"
+   }
+  },
+  {
+   "id": "couple-and-relationship-app",
+   "label": "Couple & Relationship App",
+   "note": "Romance rose + love red",
+   "keywords": [
+    "couple",
+    "relationship",
+    "app",
+    "partner",
+    "love",
+    "date",
+    "anniversary",
+    "memory",
+    "shared",
+    "intimate",
+    "between",
+    "romance",
+    "rose",
+    "red"
+   ],
+   "colors": {
+    "primary": "#be185d",
+    "secondary": "#ec4899",
+    "accent": "#dc2626",
+    "background": "#fdf2f8",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fbf1f5",
+    "border": "#f7e3eb"
+   }
+  },
+  {
+   "id": "family-calendar-and-chores",
+   "label": "Family Calendar & Chores",
+   "note": "Family blue + chore green",
+   "keywords": [
+    "family",
+    "calendar",
+    "chores",
+    "tasks",
+    "household",
+    "shared",
+    "kids",
+    "schedule",
+    "cozi",
+    "organize",
+    "member",
+    "blue",
+    "chore",
+    "green"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#059669",
+    "accent": "#d97706",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "mood-tracker",
+   "label": "Mood Tracker",
+   "note": "Mood purple + insight amber",
+   "keywords": [
+    "mood",
+    "tracker",
+    "emotion",
+    "feeling",
+    "mental",
+    "daily",
+    "journal",
+    "wellbeing",
+    "check",
+    "log",
+    "track",
+    "daylio",
+    "purple",
+    "insight",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#6366f1",
+    "accent": "#d97706",
+    "background": "#faf5ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f7f3fd",
+    "border": "#efe7fc"
+   }
+  },
+  {
+   "id": "gift-and-wishlist",
+   "label": "Gift & Wishlist",
+   "note": "Gift red + gold + surprise pink",
+   "keywords": [
+    "gift",
+    "wishlist",
+    "present",
+    "birthday",
+    "occasion",
+    "registry",
+    "idea",
+    "shop",
+    "list",
+    "share",
+    "surprise",
+    "red",
+    "gold",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#d97706",
+    "accent": "#ec4899",
+    "background": "#fff1f2",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf1f1",
+    "border": "#fae4e4"
+   }
+  },
+  {
+   "id": "yoga-and-stretching-guide",
+   "label": "Yoga & Stretching Guide",
+   "note": "Sage neutral + calm teal",
+   "keywords": [
+    "yoga",
+    "stretching",
+    "guide",
+    "stretch",
+    "flexibility",
+    "pose",
+    "asana",
+    "guided",
+    "session",
+    "calm",
+    "routine",
+    "wellness",
+    "down",
+    "dog",
+    "sage",
+    "neutral",
+    "teal"
+   ],
+   "colors": {
+    "primary": "#6b7280",
+    "secondary": "#78716c",
+    "accent": "#0891b2",
+    "background": "#f5f5f0",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f6f6f7",
+    "border": "#edeeef"
+   }
+  },
+  {
+   "id": "calorie-and-nutrition-counter",
+   "label": "Calorie & Nutrition Counter",
+   "note": "Healthy green + macro orange",
+   "keywords": [
+    "calorie",
+    "nutrition",
+    "counter",
+    "food",
+    "diet",
+    "macro",
+    "protein",
+    "carb",
+    "fat",
+    "log",
+    "fitness",
+    "myfitnesspal",
+    "healthy",
+    "green",
+    "orange"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#ea580c",
+    "background": "#ecfdf5",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f0f8f6",
+    "border": "#e1f2ed"
+   }
+  },
+  {
+   "id": "period-and-cycle-tracker",
+   "label": "Period & Cycle Tracker",
+   "note": "Blush rose + fertility lavender",
+   "keywords": [
+    "period",
+    "cycle",
+    "tracker",
+    "menstrual",
+    "fertility",
+    "ovulation",
+    "pms",
+    "log",
+    "women",
+    "health",
+    "flo",
+    "clue",
+    "hormone",
+    "blush",
+    "rose",
+    "lavender"
+   ],
+   "colors": {
+    "primary": "#be185d",
+    "secondary": "#ec4899",
+    "accent": "#7c3aed",
+    "background": "#fdf2f8",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fbf1f5",
+    "border": "#f7e3eb"
+   }
+  },
+  {
+   "id": "medication-and-pill-reminder",
+   "label": "Medication & Pill Reminder",
+   "note": "Medical blue + alert red",
+   "keywords": [
+    "medication",
+    "pill",
+    "reminder",
+    "dose",
+    "schedule",
+    "prescription",
+    "drug",
+    "health",
+    "medisafe",
+    "refill",
+    "medical",
+    "blue",
+    "alert",
+    "red"
+   ],
+   "colors": {
+    "primary": "#0284c7",
+    "secondary": "#0891b2",
+    "accent": "#dc2626",
+    "background": "#f0f9ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#eff7fb",
+    "border": "#e0f0f8"
+   }
+  },
+  {
+   "id": "water-and-hydration-reminder",
+   "label": "Water & Hydration Reminder",
+   "note": "Refreshing blue + water cyan",
+   "keywords": [
+    "water",
+    "hydration",
+    "reminder",
+    "drink",
+    "daily",
+    "tracker",
+    "glasses",
+    "intake",
+    "health",
+    "cup",
+    "aqua",
+    "refreshing",
+    "blue",
+    "cyan"
+   ],
+   "colors": {
+    "primary": "#0284c7",
+    "secondary": "#06b6d4",
+    "accent": "#0891b2",
+    "background": "#f0f9ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#eff7fb",
+    "border": "#e0f0f8"
+   }
+  },
+  {
+   "id": "local-events-and-discovery",
+   "label": "Local Events & Discovery",
+   "note": "Event orange + map blue",
+   "keywords": [
+    "local",
+    "events",
+    "discovery",
+    "meetup",
+    "nearby",
+    "social",
+    "city",
+    "activities",
+    "calendar",
+    "community",
+    "explore",
+    "event",
+    "orange",
+    "map",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#ea580c",
+    "secondary": "#f97316",
+    "accent": "#2563eb",
+    "background": "#fff7ed",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fdf4f0",
+    "border": "#fceae1"
+   }
+  },
+  {
+   "id": "study-together-virtual-coworking",
+   "label": "Study Together / Virtual Coworking",
+   "note": "Focus blue + session green",
+   "keywords": [
+    "study",
+    "together",
+    "virtual",
+    "coworking",
+    "focus",
+    "cowork",
+    "pomodoro",
+    "session",
+    "accountability",
+    "live",
+    "stream",
+    "room",
+    "blue",
+    "green"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#059669",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "kids-learning-abc-and-math",
+   "label": "Kids Learning (ABC & Math)",
+   "note": "Learning blue + play yellow + fun pink",
+   "keywords": [
+    "kids",
+    "learning",
+    "abc",
+    "math",
+    "children",
+    "phonics",
+    "numbers",
+    "education",
+    "games",
+    "preschool",
+    "early",
+    "blue",
+    "play",
+    "yellow",
+    "fun",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#f59e0b",
+    "accent": "#ec4899",
+    "background": "#eff6ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "music-instrument-learning",
+   "label": "Music Instrument Learning",
+   "note": "Musical red + warm amber",
+   "keywords": [
+    "music",
+    "instrument",
+    "learning",
+    "piano",
+    "guitar",
+    "learn",
+    "lesson",
+    "tutorial",
+    "notes",
+    "play",
+    "chord",
+    "practice",
+    "simply",
+    "musical",
+    "red",
+    "warm",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#9a3412",
+    "accent": "#d97706",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf1f1",
+    "border": "#fae4e4"
+   }
+  },
+  {
+   "id": "parking-finder",
+   "label": "Parking Finder",
+   "note": "Available blue/green + occupied red",
+   "keywords": [
+    "parking",
+    "finder",
+    "spot",
+    "map",
+    "pay",
+    "meter",
+    "garage",
+    "location",
+    "car",
+    "reserve",
+    "spothero",
+    "available",
+    "blue",
+    "green",
+    "occupied",
+    "red"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#059669",
+    "accent": "#dc2626",
+    "background": "#f0f9ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "public-transit-guide",
+   "label": "Public Transit Guide",
+   "note": "Transit blue + line colors",
+   "keywords": [
+    "public",
+    "transit",
+    "guide",
+    "bus",
+    "metro",
+    "subway",
+    "train",
+    "route",
+    "schedule",
+    "map",
+    "city",
+    "commute",
+    "trip",
+    "citymapper",
+    "blue",
+    "line",
+    "colors"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#0891b2",
+    "accent": "#ea580c",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "road-trip-planner",
+   "label": "Road Trip Planner",
+   "note": "Adventure orange + map teal",
+   "keywords": [
+    "road",
+    "trip",
+    "planner",
+    "drive",
+    "route",
+    "travel",
+    "stop",
+    "map",
+    "adventure",
+    "scenic",
+    "car",
+    "wanderlog",
+    "orange",
+    "teal"
+   ],
+   "colors": {
+    "primary": "#ea580c",
+    "secondary": "#0891b2",
+    "accent": "#d97706",
+    "background": "#fff7ed",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fdf4f0",
+    "border": "#fceae1"
+   }
+  },
+  {
+   "id": "emergency-sos-and-safety",
+   "label": "Emergency SOS & Safety",
+   "note": "Alert red + safety blue",
+   "keywords": [
+    "emergency",
+    "sos",
+    "safety",
+    "alert",
+    "location",
+    "help",
+    "danger",
+    "crisis",
+    "first",
+    "aid",
+    "guard",
+    "bsafe",
+    "red",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#dc2626",
+    "secondary": "#ef4444",
+    "accent": "#2563eb",
+    "background": "#fff1f2",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf1f1",
+    "border": "#fae4e4"
+   }
+  },
+  {
+   "id": "wallpaper-and-theme-app",
+   "label": "Wallpaper & Theme App",
+   "note": "Aesthetic purple + trending pink",
+   "keywords": [
+    "wallpaper",
+    "theme",
+    "app",
+    "background",
+    "customize",
+    "aesthetic",
+    "home",
+    "screen",
+    "lock",
+    "widget",
+    "design",
+    "zedge",
+    "purple",
+    "trending",
+    "pink"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#ec4899",
+    "accent": "#2563eb",
+    "background": "#faf5ff",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f7f3fd",
+    "border": "#efe7fc"
+   }
+  },
+  {
+   "id": "home-decoration-and-interior-design",
+   "label": "Home Decoration & Interior Design",
+   "note": "Interior warm grey + gold accent",
+   "keywords": [
+    "home",
+    "decoration",
+    "interior",
+    "design",
+    "decor",
+    "furniture",
+    "room",
+    "renovation",
+    "plan",
+    "inspire",
+    "houzz",
+    "warm",
+    "grey",
+    "gold",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#78716c",
+    "secondary": "#a8a29e",
+    "accent": "#d97706",
+    "background": "#faf5f2",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f6f6f6",
+    "border": "#eeeded"
+   }
+  },
+  {
+   "id": "academic-journal-scholarly-publishing",
+   "label": "Academic Journal / Scholarly Publishing",
+   "note": "Scholarly navy + citation gold + serif accent",
+   "keywords": [
+    "academic",
+    "journal",
+    "scholarly",
+    "publishing",
+    "paper",
+    "research",
+    "peer",
+    "review",
+    "open",
+    "access",
+    "publication",
+    "citation",
+    "manuscript",
+    "issn",
+    "doi",
+    "navy",
+    "gold",
+    "serif",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#334155",
+    "accent": "#b45309",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "api-developer-portal",
+   "label": "API Developer Portal",
+   "note": "Code dark + endpoint green + syntax colors",
+   "keywords": [
+    "api",
+    "developer",
+    "portal",
+    "documentation",
+    "sdk",
+    "endpoint",
+    "integration",
+    "rest",
+    "graphql",
+    "webhook",
+    "reference",
+    "getting",
+    "started",
+    "auth",
+    "code",
+    "dark",
+    "green",
+    "syntax",
+    "colors"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#22c55e",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "forum-discussion-board",
+   "label": "Forum / Discussion Board",
+   "note": "Neutral grey + topic accent + unread indicator",
+   "keywords": [
+    "forum",
+    "discussion",
+    "board",
+    "thread",
+    "post",
+    "reply",
+    "community",
+    "comment",
+    "moderation",
+    "subreddit",
+    "stackexchange",
+    "topic",
+    "neutral",
+    "grey",
+    "accent",
+    "unread",
+    "indicator"
+   ],
+   "colors": {
+    "primary": "#475569",
+    "secondary": "#64748b",
+    "accent": "#2563eb",
+    "background": "#f8fafc",
+    "foreground": "#1e293b",
+    "card": "#ffffff",
+    "muted": "#eaeff3",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "directory-listing-site",
+   "label": "Directory / Listing Site",
+   "note": "Category green + verified badge + map accent",
+   "keywords": [
+    "directory",
+    "listing",
+    "site",
+    "classifieds",
+    "catalogue",
+    "business",
+    "yellow",
+    "pages",
+    "venue",
+    "find",
+    "search",
+    "filter",
+    "map",
+    "category",
+    "green",
+    "verified",
+    "badge",
+    "accent"
+   ],
+   "colors": {
+    "primary": "#059669",
+    "secondary": "#10b981",
+    "accent": "#d97706",
+    "background": "#ecfdf5",
+    "foreground": "#064e3b",
+    "card": "#ffffff",
+    "muted": "#e8f1f3",
+    "border": "#a7f3d0"
+   }
+  },
+  {
+   "id": "status-page-incident-management",
+   "label": "Status Page / Incident Management",
+   "note": "Operational green + incident red + maintenance amber",
+   "keywords": [
+    "status",
+    "page",
+    "incident",
+    "management",
+    "outage",
+    "uptime",
+    "downtime",
+    "statuspage",
+    "monitoring",
+    "sla",
+    "maintenance",
+    "sev1",
+    "postmortem",
+    "operational",
+    "green",
+    "red",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#16a34a",
+    "secondary": "#22c55e",
+    "accent": "#dc2626",
+    "background": "#f0fdf4",
+    "foreground": "#14532d",
+    "card": "#ffffff",
+    "muted": "#e8f0f1",
+    "border": "#bbf7d0"
+   }
+  },
+  {
+   "id": "wiki-encyclopedia",
+   "label": "Wiki / Encyclopedia",
+   "note": "Knowledge blue + link purple + clean white",
+   "keywords": [
+    "wiki",
+    "encyclopedia",
+    "knowledge",
+    "article",
+    "reference",
+    "wikipedia",
+    "documentation",
+    "collaborative",
+    "edit",
+    "version",
+    "citation",
+    "blue",
+    "link",
+    "purple",
+    "clean",
+    "white"
+   ],
+   "colors": {
+    "primary": "#1e3a8a",
+    "secondary": "#3b82f6",
+    "accent": "#7c3aed",
+    "background": "#f8fafc",
+    "foreground": "#1e40af",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "auction-platform",
+   "label": "Auction Platform",
+   "note": "Dark luxury + bid green + outbid red + urgency",
+   "keywords": [
+    "auction",
+    "platform",
+    "bid",
+    "hammer",
+    "lot",
+    "live",
+    "bidding",
+    "war",
+    "estate",
+    "sale",
+    "proxibid",
+    "gavel",
+    "number",
+    "reserve",
+    "price",
+    "dark",
+    "luxury",
+    "green",
+    "outbid",
+    "red",
+    "urgency"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#16a34a",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "changelog-release-notes",
+   "label": "Changelog / Release Notes",
+   "note": "Feature green + fix blue + breaking red badges",
+   "keywords": [
+    "changelog",
+    "release",
+    "notes",
+    "version",
+    "history",
+    "whats",
+    "new",
+    "product",
+    "updates",
+    "semver",
+    "patch",
+    "tracker",
+    "feature",
+    "green",
+    "fix",
+    "blue",
+    "breaking",
+    "red",
+    "badges"
+   ],
+   "colors": {
+    "primary": "#475569",
+    "secondary": "#64748b",
+    "accent": "#059669",
+    "background": "#f8fafc",
+    "foreground": "#1e293b",
+    "card": "#ffffff",
+    "muted": "#eaeff3",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "citizen-science-platform",
+   "label": "Citizen Science Platform",
+   "note": "Discovery green + volunteer badge + data neutral",
+   "keywords": [
+    "citizen",
+    "science",
+    "platform",
+    "zooniverse",
+    "crowdsourced",
+    "research",
+    "volunteer",
+    "public",
+    "participation",
+    "distributed",
+    "researcher",
+    "discovery",
+    "green",
+    "badge",
+    "data",
+    "neutral"
+   ],
+   "colors": {
+    "primary": "#15803d",
+    "secondary": "#22c55e",
+    "accent": "#d97706",
+    "background": "#f0fdf4",
+    "foreground": "#14532d",
+    "card": "#ffffff",
+    "muted": "#e8f0f1",
+    "border": "#bbf7d0"
+   }
+  },
+  {
+   "id": "classifieds-buy-sell",
+   "label": "Classifieds / Buy-Sell",
+   "note": "Listing blue + price green + seller badge",
+   "keywords": [
+    "classifieds",
+    "buy",
+    "sell",
+    "craigslist",
+    "secondhand",
+    "marketplace",
+    "listing",
+    "for",
+    "sale",
+    "trade",
+    "flea",
+    "market",
+    "thrift",
+    "resell",
+    "blue",
+    "price",
+    "green",
+    "seller",
+    "badge"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#3b82f6",
+    "accent": "#16a34a",
+    "background": "#eff6ff",
+    "foreground": "#1e40af",
+    "card": "#ffffff",
+    "muted": "#e9eff8",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "conference-symposium-landing-page",
+   "label": "Conference / Symposium Landing Page",
+   "note": "Academic navy + gold keynote + track chips",
+   "keywords": [
+    "conference",
+    "symposium",
+    "landing",
+    "page",
+    "summit",
+    "cfp",
+    "call",
+    "for",
+    "papers",
+    "speaker",
+    "lineup",
+    "registration",
+    "venue",
+    "proceedings",
+    "keynote",
+    "track",
+    "academic",
+    "navy",
+    "gold",
+    "chips"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#2563eb",
+    "accent": "#a16207",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "crowdfunding-platform",
+   "label": "Crowdfunding Platform",
+   "note": "Funding progress amber + goal green + urgency",
+   "keywords": [
+    "crowdfunding",
+    "platform",
+    "kickstarter",
+    "indiegogo",
+    "campaign",
+    "backer",
+    "pledge",
+    "funding",
+    "goal",
+    "stretch",
+    "reward",
+    "tier",
+    "all",
+    "nothing",
+    "progress",
+    "amber",
+    "green",
+    "urgency"
+   ],
+   "colors": {
+    "primary": "#d97706",
+    "secondary": "#f59e0b",
+    "accent": "#16a34a",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf6f0",
+    "border": "#faeee1"
+   }
+  },
+  {
+   "id": "digital-signage-kiosk",
+   "label": "Digital Signage / Kiosk",
+   "note": "High contrast dark + brand accent + large touch targets",
+   "keywords": [
+    "digital",
+    "signage",
+    "kiosk",
+    "interactive",
+    "display",
+    "touchscreen",
+    "wayfinding",
+    "lobby",
+    "menu",
+    "board",
+    "point",
+    "sale",
+    "high",
+    "contrast",
+    "dark",
+    "brand",
+    "accent",
+    "large",
+    "touch",
+    "targets"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#ef4444",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "e-signature-document-workflow",
+   "label": "E-signature / Document Workflow",
+   "note": "Trust navy + signature green + audit trail",
+   "keywords": [
+    "signature",
+    "document",
+    "workflow",
+    "esignature",
+    "sign",
+    "docusign",
+    "digital",
+    "approval",
+    "chain",
+    "contract",
+    "signing",
+    "ceremony",
+    "trust",
+    "navy",
+    "green",
+    "audit",
+    "trail"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#2563eb",
+    "accent": "#16a34a",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "feature-flag-config-management",
+   "label": "Feature Flag / Config Management",
+   "note": "Enabled green + disabled grey + experimental amber",
+   "keywords": [
+    "feature",
+    "flag",
+    "config",
+    "management",
+    "launchdarkly",
+    "toggle",
+    "experiment",
+    "rollout",
+    "kill",
+    "switch",
+    "test",
+    "percentage",
+    "enabled",
+    "green",
+    "disabled",
+    "grey",
+    "experimental",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#16a34a",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "government-portal-civic-services",
+   "label": "Government Portal / Civic Services",
+   "note": "Professional blue + service green + accessibility",
+   "keywords": [
+    "government",
+    "portal",
+    "civic",
+    "services",
+    "city",
+    "hall",
+    "permit",
+    "application",
+    "tax",
+    "payment",
+    "voter",
+    "registration",
+    "public",
+    "records",
+    "municipal",
+    "online",
+    "professional",
+    "blue",
+    "service",
+    "green",
+    "accessibility"
+   ],
+   "colors": {
+    "primary": "#1e40af",
+    "secondary": "#3b82f6",
+    "accent": "#16a34a",
+    "background": "#eff6ff",
+    "foreground": "#1e3a8a",
+    "card": "#ffffff",
+    "muted": "#e9eff5",
+    "border": "#bfdbfe"
+   }
+  },
+  {
+   "id": "grant-funding-portal",
+   "label": "Grant / Funding Portal",
+   "note": "Institution navy + funding green + deadline urgency",
+   "keywords": [
+    "grant",
+    "funding",
+    "portal",
+    "rfp",
+    "proposal",
+    "research",
+    "foundation",
+    "fellowship",
+    "award",
+    "application",
+    "opportunity",
+    "institution",
+    "navy",
+    "green",
+    "deadline",
+    "urgency"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#2563eb",
+    "accent": "#16a34a",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "lms-learning-management-system",
+   "label": "LMS (Learning Management System)",
+   "note": "Education teal + course amber + grade green",
+   "keywords": [
+    "lms",
+    "learning",
+    "management",
+    "system",
+    "course",
+    "canvas",
+    "moodle",
+    "blackboard",
+    "enrollment",
+    "gradebook",
+    "syllabus",
+    "assignment",
+    "submit",
+    "education",
+    "teal",
+    "amber",
+    "grade",
+    "green"
+   ],
+   "colors": {
+    "primary": "#0d9488",
+    "secondary": "#2dd4bf",
+    "accent": "#d97706",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f4",
+    "border": "#5eead4"
+   }
+  },
+  {
+   "id": "no-code-low-code-builder",
+   "label": "No-code / Low-code Builder",
+   "note": "Builder purple + component pink + canvas neutral",
+   "keywords": [
+    "code",
+    "low",
+    "builder",
+    "bubble",
+    "webflow",
+    "drag",
+    "drop",
+    "visual",
+    "app",
+    "workflow",
+    "logic",
+    "blocks",
+    "purple",
+    "component",
+    "pink",
+    "canvas",
+    "neutral"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#ec4899",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "open-source-project-landing",
+   "label": "Open Source Project Landing",
+   "note": "Dark code + star gold + fork silver + sponsor purple",
+   "keywords": [
+    "open",
+    "source",
+    "project",
+    "landing",
+    "github",
+    "oss",
+    "contributor",
+    "star",
+    "fork",
+    "pull",
+    "request",
+    "maintainer",
+    "sponsoring",
+    "readme",
+    "repository",
+    "dark",
+    "code",
+    "gold",
+    "silver",
+    "sponsor",
+    "purple"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#a16207",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "patient-portal-health-records",
+   "label": "Patient Portal / Health Records",
+   "note": "Clinical blue + health green + alert red",
+   "keywords": [
+    "patient",
+    "portal",
+    "health",
+    "records",
+    "ehr",
+    "emr",
+    "mychart",
+    "lab",
+    "results",
+    "prescription",
+    "refill",
+    "medical",
+    "history",
+    "test",
+    "care",
+    "team",
+    "clinical",
+    "blue",
+    "green",
+    "alert",
+    "red"
+   ],
+   "colors": {
+    "primary": "#0284c7",
+    "secondary": "#0891b2",
+    "accent": "#16a34a",
+    "background": "#f0f9ff",
+    "foreground": "#0c4a6e",
+    "card": "#ffffff",
+    "muted": "#e8f2f8",
+    "border": "#bae6fd"
+   }
+  },
+  {
+   "id": "patent-ip-database",
+   "label": "Patent / IP Database",
+   "note": "Formal neutral + patent type chips + status badges",
+   "keywords": [
+    "patent",
+    "database",
+    "intellectual",
+    "property",
+    "trademark",
+    "prior",
+    "art",
+    "uspto",
+    "wipo",
+    "invention",
+    "portfolio",
+    "search",
+    "claims",
+    "formal",
+    "neutral",
+    "type",
+    "chips",
+    "status",
+    "badges"
+   ],
+   "colors": {
+    "primary": "#475569",
+    "secondary": "#64748b",
+    "accent": "#a16207",
+    "background": "#f8fafc",
+    "foreground": "#1e293b",
+    "card": "#ffffff",
+    "muted": "#eaeff3",
+    "border": "#e2e8f0"
+   }
+  },
+  {
+   "id": "q-and-a-community-platform",
+   "label": "Q&A Community Platform",
+   "note": "Knowledge blue + accepted green + reputation gold",
+   "keywords": [
+    "community",
+    "platform",
+    "stack",
+    "overflow",
+    "question",
+    "answer",
+    "knowledge",
+    "sharing",
+    "expert",
+    "upvote",
+    "accepted",
+    "reputation",
+    "blue",
+    "green",
+    "gold"
+   ],
+   "colors": {
+    "primary": "#2563eb",
+    "secondary": "#0891b2",
+    "accent": "#d97706",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5fd",
+    "border": "#e4ecfc"
+   }
+  },
+  {
+   "id": "research-lab-university-department",
+   "label": "Research Lab / University Department",
+   "note": "Institutional navy + research accent + serif headings",
+   "keywords": [
+    "research",
+    "lab",
+    "university",
+    "department",
+    "academic",
+    "principal",
+    "investigator",
+    "members",
+    "publications",
+    "group",
+    "page",
+    "institutional",
+    "navy",
+    "accent",
+    "serif",
+    "headings"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#2563eb",
+    "accent": "#a16207",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "resume-cv-builder",
+   "label": "Resume / CV Builder",
+   "note": "Professional navy + section accent + success green",
+   "keywords": [
+    "resume",
+    "builder",
+    "job",
+    "search",
+    "curriculum",
+    "vitae",
+    "portfolio",
+    "cover",
+    "letter",
+    "career",
+    "ats",
+    "friendly",
+    "professional",
+    "navy",
+    "section",
+    "accent",
+    "success",
+    "green"
+   ],
+   "colors": {
+    "primary": "#1e3a5f",
+    "secondary": "#2563eb",
+    "accent": "#16a34a",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#e9eef5",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "review-platform",
+   "label": "Review Platform",
+   "note": "Star gold + positive green + negative red",
+   "keywords": [
+    "review",
+    "platform",
+    "rating",
+    "yelp",
+    "trustpilot",
+    "testimonial",
+    "customer",
+    "star",
+    "verified",
+    "purchase",
+    "pros",
+    "cons",
+    "gold",
+    "positive",
+    "green",
+    "negative",
+    "red"
+   ],
+   "colors": {
+    "primary": "#f59e0b",
+    "secondary": "#fbbf24",
+    "accent": "#16a34a",
+    "background": "#fffbeb",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#fcf6f0",
+    "border": "#faeee1"
+   }
+  },
+  {
+   "id": "rpa-automation-dashboard",
+   "label": "RPA / Automation Dashboard",
+   "note": "Dark terminal + running green + failed red + queued amber",
+   "keywords": [
+    "rpa",
+    "automation",
+    "dashboard",
+    "robotic",
+    "process",
+    "uipath",
+    "anywhere",
+    "bot",
+    "orchestrator",
+    "discovery",
+    "attended",
+    "unattended",
+    "dark",
+    "terminal",
+    "running",
+    "green",
+    "failed",
+    "red",
+    "queued",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#16a34a",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "survey-form-builder",
+   "label": "Survey / Form Builder",
+   "note": "Question teal + progress green + submit blue",
+   "keywords": [
+    "survey",
+    "form",
+    "builder",
+    "questionnaire",
+    "typeform",
+    "monkey",
+    "poll",
+    "feedback",
+    "multi",
+    "step",
+    "nps",
+    "logic",
+    "jump",
+    "question",
+    "teal",
+    "progress",
+    "green",
+    "submit",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#0d9488",
+    "secondary": "#2dd4bf",
+    "accent": "#d97706",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f4",
+    "border": "#5eead4"
+   }
+  },
+  {
+   "id": "telemedicine-platform",
+   "label": "Telemedicine Platform",
+   "note": "Medical teal + video green + waiting amber",
+   "keywords": [
+    "telemedicine",
+    "platform",
+    "telehealth",
+    "virtual",
+    "visit",
+    "remote",
+    "consultation",
+    "video",
+    "doctor",
+    "patient",
+    "monitoring",
+    "app",
+    "medical",
+    "teal",
+    "green",
+    "waiting",
+    "amber"
+   ],
+   "colors": {
+    "primary": "#0891b2",
+    "secondary": "#22d3ee",
+    "accent": "#16a34a",
+    "background": "#f0fdfa",
+    "foreground": "#134e4a",
+    "card": "#ffffff",
+    "muted": "#e8f1f6",
+    "border": "#ccfbf1"
+   }
+  },
+  {
+   "id": "testimonial-and-social-proof-widget",
+   "label": "Testimonial & Social Proof Widget",
+   "note": "Trust purple + quote gold + verified blue",
+   "keywords": [
+    "testimonial",
+    "social",
+    "proof",
+    "widget",
+    "wall",
+    "love",
+    "customer",
+    "quote",
+    "case",
+    "study",
+    "review",
+    "trust",
+    "signal",
+    "user",
+    "story",
+    "purple",
+    "gold",
+    "verified",
+    "blue"
+   ],
+   "colors": {
+    "primary": "#7c3aed",
+    "secondary": "#a78bfa",
+    "accent": "#f59e0b",
+    "background": "#faf5ff",
+    "foreground": "#4c1d95",
+    "card": "#ffffff",
+    "muted": "#eceef9",
+    "border": "#ddd6fe"
+   }
+  },
+  {
+   "id": "ticketing-box-office",
+   "label": "Ticketing / Box Office",
+   "note": "Event theme colors + available green + sold-out red",
+   "keywords": [
+    "ticketing",
+    "box",
+    "office",
+    "eventbrite",
+    "ticket",
+    "sales",
+    "seat",
+    "selection",
+    "will",
+    "call",
+    "venue",
+    "capacity",
+    "pickup",
+    "event",
+    "theme",
+    "colors",
+    "available",
+    "green",
+    "sold",
+    "out",
+    "red"
+   ],
+   "colors": {
+    "primary": "#0f172a",
+    "secondary": "#1e293b",
+    "accent": "#16a34a",
+    "background": "#020617",
+    "foreground": "#f8fafc",
+    "card": "#0e1223",
+    "muted": "#1a1e2f",
+    "border": "#334155"
+   }
+  },
+  {
+   "id": "gis-web-map-dashboard",
+   "label": "GIS / Web Map Dashboard",
+   "note": "Teal chrome + orange selection accent; data layers use colorblind-safe ramps and keep these UI hues out of them",
+   "keywords": [
+    "gis",
+    "web",
+    "map",
+    "dashboard",
+    "webgis",
+    "geospatial",
+    "platform",
+    "mapping",
+    "spatial",
+    "analytics",
+    "choropleth",
+    "layers",
+    "basemap",
+    "maplibre",
+    "leaflet",
+    "openlayers",
+    "mapbox",
+    "arcgis",
+    "teal",
+    "chrome",
+    "orange",
+    "selection",
+    "accent",
+    "data"
+   ],
+   "colors": {
+    "primary": "#0f766e",
+    "secondary": "#334155",
+    "accent": "#ea580c",
+    "background": "#f8fafc",
+    "foreground": "#0f172a",
+    "card": "#ffffff",
+    "muted": "#f1f5f9",
+    "border": "#cbd5e1"
+   }
+  },
+  {
+   "id": "earth-observation-satellite-imagery-view",
+   "label": "Earth Observation / Satellite Imagery Viewer",
+   "note": "Neutral dark-grey chrome (not pure black) so imagery colors read true + amber AOI and selection accent",
+   "keywords": [
+    "earth",
+    "observation",
+    "satellite",
+    "imagery",
+    "viewer",
+    "remote",
+    "sensing",
+    "sentinel",
+    "landsat",
+    "raster",
+    "ndvi",
+    "sar",
+    "change",
+    "detection",
+    "before",
+    "after",
+    "stac",
+    "neutral",
+    "dark",
+    "grey",
+    "chrome",
+    "not",
+    "pure",
+    "black"
+   ],
+   "colors": {
+    "primary": "#38bdf8",
+    "secondary": "#94a3b8",
+    "accent": "#fbbf24",
+    "background": "#111318",
+    "foreground": "#e5e7eb",
+    "card": "#1a1d24",
+    "muted": "#23272f",
+    "border": "#2e333d"
+   }
+  }
+ ],
+ "fonts": [
+  {
+   "id": "classic-elegant",
+   "label": "Classic Elegant",
+   "display": "Playfair Display",
+   "body": "Inter",
+   "mood": "elegant, luxury, sophisticated, timeless, premium, editorial",
+   "keywords": [
+    "elegant",
+    "luxury",
+    "sophisticated",
+    "timeless",
+    "premium",
+    "editorial",
+    "brands",
+    "fashion",
+    "spa",
+    "beauty",
+    "magazines",
+    "high",
+    "end",
+    "commerce"
+   ]
+  },
+  {
+   "id": "modern-professional",
+   "label": "Modern Professional",
+   "display": "Poppins",
+   "body": "Open Sans",
+   "mood": "modern, professional, clean, corporate, friendly, approachable",
+   "keywords": [
+    "modern",
+    "professional",
+    "clean",
+    "corporate",
+    "friendly",
+    "approachable",
+    "saas",
+    "sites",
+    "business",
+    "apps",
+    "startups",
+    "services"
+   ]
+  },
+  {
+   "id": "minimal-swiss",
+   "label": "Minimal Swiss",
+   "display": "Inter",
+   "body": "Inter",
+   "mood": "minimal, clean, swiss, functional, neutral, professional",
+   "keywords": [
+    "minimal",
+    "clean",
+    "swiss",
+    "functional",
+    "neutral",
+    "professional",
+    "dashboards",
+    "admin",
+    "panels",
+    "documentation",
+    "enterprise",
+    "apps",
+    "design",
+    "systems",
+    "spatial",
+    "legible",
+    "glass",
+    "system",
+    "computing",
+    "glassmorphism",
+    "interfaces",
+    "dark",
+    "cinematic",
+    "technical",
+    "precision",
+    "premium",
+    "developer",
+    "high",
+    "end",
+    "utility"
+   ]
+  },
+  {
+   "id": "brutalist-raw",
+   "label": "Brutalist Raw",
+   "display": "Space Mono",
+   "body": "Space Mono",
+   "mood": "brutalist, raw, technical, monospace, minimal, stark",
+   "keywords": [
+    "brutalist",
+    "raw",
+    "technical",
+    "monospace",
+    "minimal",
+    "stark",
+    "designs",
+    "developer",
+    "portfolios",
+    "experimental",
+    "tech",
+    "art"
+   ]
+  },
+  {
+   "id": "legal-professional",
+   "label": "Legal Professional",
+   "display": "EB Garamond",
+   "body": "Lato",
+   "mood": "legal, professional, traditional, trustworthy, formal, authoritative",
+   "keywords": [
+    "legal",
+    "professional",
+    "traditional",
+    "trustworthy",
+    "formal",
+    "authoritative",
+    "law",
+    "firms",
+    "services",
+    "contracts",
+    "documents",
+    "government"
+   ]
+  },
+  {
+   "id": "bauhaus-geometric",
+   "label": "Bauhaus Geometric",
+   "display": "Outfit",
+   "body": "Outfit",
+   "mood": "bauhaus, geometric, constructivist, bold, uppercase, architectural, mechanical, poster, tactile",
+   "keywords": [
+    "bauhaus",
+    "geometric",
+    "constructivist",
+    "bold",
+    "uppercase",
+    "architectural",
+    "mechanical",
+    "poster",
+    "tactile",
+    "mobile",
+    "apps",
+    "editorial",
+    "design",
+    "forward",
+    "branding",
+    "art",
+    "culture",
+    "platforms"
+   ]
+  },
+  {
+   "id": "terminal-cli-monospace",
+   "label": "Terminal CLI Monospace",
+   "display": "JetBrains Mono",
+   "body": "JetBrains Mono",
+   "mood": "terminal, cli, hacker, monospace, matrix, developer, retro-future, command line, precision, OLED",
+   "keywords": [
+    "terminal",
+    "cli",
+    "hacker",
+    "monospace",
+    "matrix",
+    "developer",
+    "retro",
+    "future",
+    "command",
+    "line",
+    "precision",
+    "oled",
+    "tools",
+    "web3",
+    "blockchain",
+    "apps",
+    "aesthetic",
+    "sci",
+    "games",
+    "arg",
+    "security",
+    "geek",
+    "culture",
+    "portfolios"
+   ]
+  },
+  {
+   "id": "material-you-md3-roboto-system",
+   "label": "Material You MD3 (Roboto System)",
+   "display": "Roboto",
+   "body": "Roboto",
+   "mood": "material design 3, md3, android, google, tonal, friendly, rounded, accessible, adaptive",
+   "keywords": [
+    "material",
+    "design",
+    "md3",
+    "android",
+    "google",
+    "tonal",
+    "friendly",
+    "rounded",
+    "accessible",
+    "adaptive",
+    "apps",
+    "cross",
+    "platform",
+    "tools",
+    "productivity",
+    "software",
+    "data",
+    "heavy",
+    "b2b",
+    "dashboards",
+    "enterprise",
+    "mobile"
+   ]
+  },
+  {
+   "id": "bold-typography-mobile-inter-poster",
+   "label": "Bold Typography Mobile (Inter Poster)",
+   "display": "Inter",
+   "body": "Playfair Display",
+   "mood": "bold typography, editorial, poster, near-black, vermillion, luxury, type-as-hero, manifesto, high-contrast",
+   "keywords": [
+    "bold",
+    "typography",
+    "editorial",
+    "poster",
+    "near",
+    "black",
+    "vermillion",
+    "luxury",
+    "type",
+    "hero",
+    "manifesto",
+    "high",
+    "contrast",
+    "creative",
+    "brand",
+    "flagships",
+    "reading",
+    "platforms",
+    "event",
+    "apps",
+    "flash",
+    "pages",
+    "mobile",
+    "experiences"
+   ]
+  }
+ ]
+}

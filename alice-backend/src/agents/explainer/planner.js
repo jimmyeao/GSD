@@ -11,7 +11,8 @@ import { complete } from '../llmClient.js';
 import { LAYOUTS } from './layouts.js';
 import { cleanLexicon } from './pronounce.js';
 import { findUnsupportedClaims, describeIssues, scrubClaims } from './grounding.js';
-import { STYLES, STYLE_IDS, DEFAULT_STYLE } from './styles.js';
+import { STYLES, STYLE_IDS, DEFAULT_STYLE, resolveStyle } from './styles.js';
+import { shortlist, normalizeTheme } from './themes.js';
 import { availableVisualKinds, normalizeVisual, plannerHints, DEFAULT_VISUAL } from './visuals/index.js';
 
 export const ALLOWED_FONTS = ['Inter', 'Montserrat', 'Poppins', 'Roboto', 'Outfit', 'Playfair Display'];
@@ -44,6 +45,9 @@ export function buildPlannerPrompt({ brief, format, presenter, maxPresenterScene
   const visualHints = plannerHints(visualKinds);
   const visualKindIds = visualKinds.filter(k => k !== DEFAULT_VISUAL);
   const hasLogo = images.some(i => i.kind === 'logo');
+  // Industry palettes / font pairings matched to the brief (themes.js); omitted when there's no theme data.
+  const themes = shortlist(`${brief}\n${answers ?? ''}`);
+  const offerTheme = themes.palettes.length + themes.fonts.length > 0;
   const system = `You plan short ${format === 'promo' ? 'product promo' : 'explainer'} videos. Output ONLY a JSON object, no prose, no code fences.
 
 Schema:
@@ -51,7 +55,8 @@ Schema:
   "title": string,
   "style": one of ${JSON.stringify(STYLE_IDS)},   // the video's visual style — see the list below
   "palette": { "bg": "#rrggbb", "text": "#rrggbb", "accent": "#rrggbb" },   // accent = the brand colour (the style sets background and text)
-  "font": one of ${JSON.stringify(ALLOWED_FONTS)},
+  "font": one of ${JSON.stringify(ALLOWED_FONTS)},${offerTheme ? `
+  "theme": { "palette": ${themes.palettes.length ? `${themes.palettes.map(p => JSON.stringify(p.id)).join(' | ')} | null` : 'null'}, "fonts": ${themes.fonts.map(f => JSON.stringify(f.id)).join(' | ')} | null },   // optional: industry colours / a font pairing on top of the style` : ''}
   "presenter": ${presenter ? '{ "gender": "female" | "male", "description": string }  // one on-camera presenter: gender, age, hair, clothing, setting — used to generate their portrait AND pick their voice' : 'null'},
   "music": { "prompt": string },   // instrumental background bed: genre, instruments, mood, tempo
   "pronunciations": { "Word": "how it sounds" },  // only words the client has told you how to pronounce, e.g. {"Acme": "ack-mee"}; else {}
@@ -82,7 +87,12 @@ Rules:
 - Layouts: "title" for the opening card (bullets[0] = optional subtitle), "cta" for the outro (bullets[0] = button text, e.g. "Start free trial"), and for the middle scenes vary between "bullets", "stat" (one striking number), "steps" (how it works), "compare" (before vs after) and "statement" (one bold sentence as the headline; wrap 1-3 key words in *asterisks* to highlight them). Don't use the same middle layout more than twice in a row.
 - style — pick the one that best fits the brand, audience and tone (and follow the client if they ask for a look):
 ${STYLE_IDS.map(id => `  - "${id}": ${STYLES[id].description}`).join('\n')}
-- palette.accent: the brand's main colour — use the captured brand accent if one is given — else one that suits the style.
+- palette.accent: the brand's main colour — use the captured brand accent if one is given — else one that suits the style.${offerTheme ? `
+- theme (optional) — keeps the style's look but swaps its colours and/or fonts; use null for either to keep the style's own:${themes.palettes.length ? `
+  palette (colours tuned for an industry; pick one only if it matches this business — then set palette.accent to "" unless a brand colour is known):
+${themes.palettes.map(p => `  - "${p.id}": ${p.label}${p.note ? ` — ${p.note}` : ''}`).join('\n')}` : ''}
+  fonts (headline + body pairing):
+${themes.fonts.map(f => `  - "${f.id}": ${f.display} + ${f.body} — ${f.mood}`).join('\n')}` : ''}
 - Stay factual: every number, price, feature, claim and call to action must come from the brief, the source material or the client's answers. Never invent statistics — only use the "stat" layout for a number that appears in them.
 - Spell product, company and feature names exactly as they appear in the brief/source material (same capitalisation) — in speech too. If the client says how a word is pronounced, keep its normal spelling everywhere and add it to "pronunciations" instead.${shots.length ? `
 - Attached screenshots/photos/video clips are the real product, and showing it is the point of the video: every narrated scene about a feature that appears in one of them must show it — set "media" to its id and use layout "showcase" (shown large beside the headline and bullets). Use each id at most once, and use as many of them as fit. A "video clip" is real footage of someone using that screen; it plays on from its start into the footage that follows, so pick the clip where the scene's story begins, and prefer it over a still screenshot of the same screen. Write that scene's speech and bullets about what the media shows (name the specific panels/controls visible, in the order they appear). Use AI background images only for scenes with nothing to show.` : ''}${hasLogo ? '\n- A logo is attached; it is placed on the title and outro cards automatically.' : ''}
@@ -240,11 +250,15 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
     },
     font: ALLOWED_FONTS.includes(raw.font) ? raw.font : 'Inter',
     style: STYLE_IDS.includes(raw.style) ? raw.style : DEFAULT_STYLE,
+    theme: normalizeTheme(raw.theme),
     presenter: null,
     music: { prompt: str(raw.music?.prompt, 300) || 'modern corporate, light electronic, soft synth pads, steady beat, 100 BPM, instrumental' },
     pronunciations: cleanLexicon(raw.pronunciations),
     scenes: [],
   };
+  // No brand colour but a theme palette: the theme's accent (as fitted to the style).
+  if (!HEX.test(palette.accent) && plan.theme?.palette) plan.palette.accent = resolveStyle({ style: plan.style, theme: plan.theme }).palette.accent;
+  if (!plan.theme) delete plan.theme;
 
   const wantPresenter = presenter && maxPresenterScenes > 0;
   let presenterDesc = str(raw.presenter?.description, 400);
