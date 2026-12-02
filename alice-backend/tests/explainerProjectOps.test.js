@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { EXPLAINERS_DIR } from '../src/agents/explainer/pipeline.js';
 import {
   readProject, pickSceneAsset, uploadSceneBackground, regenerateSceneAsset, duplicateProject, trashProject, setCritiqueIgnored,
+  updateProjectPlan,
 } from '../src/agents/explainer/projectOps.js';
 import { binKeys, AssetBinError } from '../src/agents/explainer/assetBin.js';
 import { RegenerateError } from '../src/agents/explainer/regenerate.js';
@@ -86,6 +87,24 @@ describe('asset bin operations', () => {
     await assert.rejects(uploadSceneBackground(SRC, 1, { name: 'bg.png', dataUrl: PNG }), (e) => e.code === 'STAGE' && /hand edits/.test(e.message));
     makeProject(SRC, { stage: 'rendering' });
     await assert.rejects(pickSceneAsset(SRC, 1, 'background', null), (e) => e.code === 'STAGE');
+  });
+
+  it('a style edit on a finished video reopens the storyboard — unless Studio hand edits would be lost', async () => {
+    makeProject(SRC, { stage: 'done' });
+    await updateProjectPlan(SRC, { style: 'neon' });
+    assert.equal(state(SRC).stage, 'storyboard');
+    assert.equal(state(SRC).plan.style, 'neon');
+    assert.equal(readProject(SRC).handEdited, false);
+    makeProject(SRC, { stage: 'done', handEdited: true });
+    assert.equal(readProject(SRC).handEdited, true);
+    await assert.rejects(updateProjectPlan(SRC, { style: 'neon' }), (e) => e.code === 'STAGE' && /hand edits/.test(e.message) && /Render my edits/.test(e.message));
+    assert.equal(state(SRC).stage, 'done');
+    await updateProjectPlan(SRC, { style: 'neon', discardStudioEdits: true });
+    assert.equal(state(SRC).stage, 'storyboard');
+    assert.equal(state(SRC).handEdited, false);
+    assert.equal(state(SRC).plan.style, 'neon');
+    makeProject(SRC, { stage: 'rendering' });
+    await assert.rejects(updateProjectPlan(SRC, { style: 'neon' }), (e) => e.code === 'STAGE');
   });
 
   it('regenerate runs GPU kinds through the render queue and picks the result', async () => {

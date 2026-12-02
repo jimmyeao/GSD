@@ -105,8 +105,31 @@ export class VideoStudio {
       : this.tab === 'style' ? renderStylePicker(p, { onApply: edit }) : renderStoryboard(p, { onSave: edit, assets });
     const queue = p.stage === 'rendering' || p.busy ? renderQueuePanel(p, { onCancelled: () => this.open(p.convId) }) : null;
     clear(this.root).append(top, el('div', { class: 'vs-body' },
-      el('div', { class: 'vs-left' }, queue, renderPreview(p, { onCritique }), this._mediaPanel(p, step), this._revise(p), this._logPanel()),
+      el('div', { class: 'vs-left' }, queue, this._handEdits(p), renderPreview(p, { onCritique }), this._mediaPanel(p, step), this._revise(p), this._logPanel()),
       el('div', { class: 'vs-right' }, tabs, pane)));
+  }
+
+  /** Rendered video with HyperFrames Studio hand edits: keep them (render as-is) or experiment on a copy. */
+  _handEdits(p) {
+    if (p.stage !== 'done' || !p.handEdited) return null;
+    const busy = (ev) => { ev.currentTarget.disabled = true; };
+    return el('div', { class: 'vs-banner' },
+      el('div', {}, 'This video has hand edits from HyperFrames Studio. Style, storyboard and media changes rebuild it from the storyboard and would replace them.'),
+      el('div', { class: 'vs-row' },
+        el('button', {
+          class: 'vs-btn vs-primary', disabled: p.busy, title: 'Render the video exactly as edited in HyperFrames Studio',
+          onclick: async (ev) => {
+            busy(ev);
+            try { await videoApi.revise(p.convId, 'render my edits'); this._progress(p.convId, '> Rendering your Studio edits…\n'); await this.open(p.convId); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
+          },
+        }, 'Render my edits'),
+        el('button', {
+          class: 'vs-btn', disabled: p.busy, title: 'Copy the storyboard and media into a new video; this one keeps its Studio edits',
+          onclick: async (ev) => {
+            busy(ev);
+            try { const copy = await videoApi.duplicate(p.convId); await this.open(copy.convId); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
+          },
+        }, 'Duplicate to try changes')));
   }
 
   /** The video's media library (attached / captured images) + upload more. */

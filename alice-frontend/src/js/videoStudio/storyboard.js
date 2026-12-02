@@ -51,7 +51,7 @@ function field(label, input, hint) {
  */
 export function renderStoryboard(project, { onSave, assets }) {
   const plan = project.plan;
-  const editable = project.stage === 'storyboard' && !project.busy;
+  const editable = (project.stage === 'storyboard' || project.stage === 'done') && !project.busy;
   const assetsChangeable = ['storyboard', 'done'].includes(project.stage) && !project.busy;
   const library = (project.images ?? []).filter(m => m.kind !== 'logo');
   let order = plan.scenes.map((_, i) => i);
@@ -271,7 +271,7 @@ export function renderStoryboard(project, { onSave, assets }) {
   rerender();
 
   return el('div', { class: 'vs-storyboard' },
-    editable ? null : el('div', { class: 'vs-banner' }, project.busy ? 'Working on this video — editing is paused.' : `The storyboard can be edited before the full render (this video is: ${project.stage}).`),
+    editable ? null : el('div', { class: 'vs-banner' }, project.busy ? 'Working on this video — editing is paused.' : `The storyboard can be edited at the storyboard stage or after the render (this video is: ${project.stage}).`),
     list,
     el('div', { class: 'vs-sticky' }, saveBtn, status));
 }

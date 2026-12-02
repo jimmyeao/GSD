@@ -42,7 +42,7 @@ function previewCard(p) {
  */
 export function renderStylePicker(project, { onApply }) {
   const plan = project.plan;
-  const editable = project.stage === 'storyboard' && !project.busy;
+  const editable = (project.stage === 'storyboard' || project.stage === 'done') && !project.busy;
   const state = { style: plan.style, palette: plan.theme?.palette ?? '', fonts: plan.theme?.fonts ?? '', accent: plan.palette?.accent ?? '' };
   const root = el('div', { class: 'vs-style' }, el('div', { class: 'vs-muted' }, 'Loading styles…'));
 
@@ -89,16 +89,27 @@ export function renderStylePicker(project, { onApply }) {
 
     const status = el('span', { class: 'vs-status' });
     const apply = el('button', { class: 'vs-btn vs-primary', disabled: !editable }, 'Apply style');
-    apply.addEventListener('click', async () => {
+    const save = async (discardStudioEdits) => {
       apply.disabled = true;
-      status.textContent = 'Saving…';
+      status.replaceChildren('Saving…');
       const theme = state.palette || state.fonts ? { palette: state.palette || null, fonts: state.fonts || null } : null;
       try {
-        await onApply({ style: state.style, theme, ...(/^#[0-9a-f]{6}$/i.test(state.accent) ? { accent: state.accent } : {}) });
-      } catch (err) { status.textContent = errorText(err); apply.disabled = false; }
-    });
+        await onApply({ style: state.style, theme, ...(/^#[0-9a-f]{6}$/i.test(state.accent) ? { accent: state.accent } : {}), ...(discardStudioEdits ? { discardStudioEdits: true } : {}) });
+      } catch (err) {
+        apply.disabled = false;
+        const msg = errorText(err);
+        // Restyling rebuilds the composition from the storyboard, so hand edits made in HyperFrames Studio would be lost — let the user choose.
+        status.replaceChildren(/hand edits/i.test(msg) && !discardStudioEdits
+          ? el('span', {}, 'This video has hand edits from HyperFrames Studio — a new style replaces them. ',
+            el('button', { class: 'vs-btn', onclick: () => save(true) }, 'Apply anyway (discard Studio edits)'))
+          : msg);
+      }
+    };
+    apply.addEventListener('click', () => save(false));
 
-    clear(root).append(
+    clear(root).append(...[
+      editable ? null : el('div', { class: 'vs-banner' }, project.busy ? 'Working on this video — editing is paused.' : `The style can be changed at the storyboard stage or after the render (this video is: ${project.stage}).`),
+      project.stage === 'done' && editable ? el('div', { class: 'vs-hint' }, 'Applying a style reopens the storyboard — render again to see it in the video.') : null,
       el('div', { class: 'vs-style-cols' },
         el('div', {},
           el('h4', {}, 'Look'), styles,
@@ -106,7 +117,7 @@ export function renderStylePicker(project, { onApply }) {
           el('h4', {}, 'Fonts'), fontsSel,
           el('h4', {}, 'Brand accent'), el('div', { class: 'vs-row' }, accent, el('span', { class: 'vs-hint' }, 'kept when it\'s readable on the background'))),
         el('div', {}, el('h4', {}, 'Preview'), preview, el('div', { class: 'vs-row' }, apply, status))),
-    );
+    ].filter(Boolean));
     refresh();
   }).catch((err) => clear(root).append(el('div', { class: 'vs-error' }, errorText(err))));
   return root;

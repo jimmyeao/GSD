@@ -36,7 +36,7 @@ export function readProject(convId) {
     convId: Number(convId), projectId: id, stage: state.stage, busy: isBusy(convId),
     title: plan?.title ?? String(state.brief ?? '').slice(0, 80), brief: state.brief ?? '',
     plan, slots: state.slots ?? null, critique: state.critique ?? null,
-    animaticStale: !!state.animaticStale, handEdited: !!state.handEdited, duplicatedFrom: state.duplicatedFrom ?? null,
+    animaticStale: !!state.animaticStale, handEdited: !!hasStudioEdits(dir, state), duplicatedFrom: state.duplicatedFrom ?? null,
     opts: { format: o.format, presenter: !!o.presenter, creative: !!o.creative, targetSeconds: o.targetSeconds, voice: o.voice ?? null },
     files: { animatic: has('animatic.mp4'), final: has('out.mp4') },
     images: mediaLibrary(state),
@@ -54,21 +54,25 @@ const view = (convId) => { const v = readProject(convId); return v && { ...v, bu
  * reopen the storyboard (like a chat revision) — unless that would throw
  * away hand edits made in HyperFrames Studio.
  */
-function reopenForAssets(dir, state) {
+function reopenForAssets(dir, state, what = 'media', { discardStudioEdits = false } = {}) {
   if (state.stage === 'storyboard') return;
-  if (state.stage !== 'done') throw stageError(`media can be changed at the storyboard or after the render (this video is: ${state.stage})`);
-  if (hasStudioEdits(dir, state)) throw stageError('this video has hand edits from HyperFrames Studio — a re-render would replace them. Ask in the chat ("…anyway") if you want to lose them.');
+  if (state.stage !== 'done') throw stageError(`${what} can be changed at the storyboard or after the render (this video is: ${state.stage})`);
+  if (discardStudioEdits) state.handEdited = false; // the next render rebuilds the composition from the plan
+  else if (hasStudioEdits(dir, state)) throw stageError('this video has hand edits from HyperFrames Studio, and this change would replace them. Use "Render my edits" to keep them, or "Duplicate to try changes" to experiment on a copy.');
   state.stage = 'storyboard';
 }
 
 /**
- * Apply a storyboard edit (planEdit.applyPlanEdit). The animatic is marked
+ * Apply a storyboard/style edit (planEdit.applyPlanEdit). On a finished video
+ * it reopens the storyboard (like media changes); discardStudioEdits: true
+ * allows that even over HyperFrames Studio hand edits. The animatic is marked
  * stale; rebuildStoryboard() renders a fresh one.
  */
-export async function updateProjectPlan(convId, patch) {
+export async function updateProjectPlan(convId, { discardStudioEdits = false, ...patch } = {}) {
   return withProjectLock(convId, async (dir, state) => {
-    if (state.stage !== 'storyboard') throw stageError(`the storyboard can only be edited before the full render (stage: ${state.stage})`);
-    state.plan = applyPlanEdit(state.plan, patch, { media: state.ctx?.images ?? [] });
+    const plan = applyPlanEdit(state.plan, patch, { media: state.ctx?.images ?? [] }); // validate before reopening
+    reopenForAssets(dir, state, 'the storyboard', { discardStudioEdits: discardStudioEdits === true });
+    state.plan = plan;
     state.animaticStale = true;
     save(dir, state);
     return view(convId);
