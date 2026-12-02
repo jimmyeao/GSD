@@ -51,13 +51,14 @@ export function productPhoto(dir, images, id) {
  * image isn't a photo, Hunyuan3D isn't installed or memory is short.
  * @param {object} [deps]  injectable for tests: { make3d, hunyuan, memGb }
  */
-export async function ensureProductModel(dir, images, id, { onProgress = () => {} } = {}, deps = {}) {
+export async function ensureProductModel(dir, images, id, { onProgress = () => {}, ensureGpu = async () => {} } = {}, deps = {}) {
   const { make3d, hunyuan = hunyuanReady, memGb = availableGb } = deps;
   const { photo, glb, have } = productPhoto(dir, images, id);
   if (have) return { photo: photo.file, glb };
   // Only a real photo makes a usable model (a screenshot or logo becomes a slab).
   if (photo.kind !== 'photo') return { photo: photo.file };
   if (!(await hunyuan())) { onProgress('⚠ Hunyuan3D is not installed — showing the product photo instead of a 3D model'); return { photo: photo.file }; }
+  await ensureGpu(); // the LLM is paused for GPU work (and ComfyUI's models freed) before measuring
   const free = memGb();
   if (free < MIN_FREE_GB) {
     onProgress(`⚠ only ${free.toFixed(0)} GB memory free (Hunyuan3D needs ${MIN_FREE_GB}) — showing the product photo instead of a 3D model this time`);

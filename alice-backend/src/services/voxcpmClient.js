@@ -1,12 +1,12 @@
 /**
- * Client for the VoxCPM2 TTS service on the laptop GPU (see the laptop's
- * ~/tts-ab/voxcpm_server.py): cloned voices that sounded clearly more
+ * Client for the VoxCPM2 TTS service on this box (DGX Spark): the
+ * voxcpm-tts user service, ~/tts-ab/voxcpm_server.py in ~/voxcpm-env, port 5200): cloned voices that sounded clearly more
  * natural than Kokoro in a blind A/B (2026-10-09). Used for explainer
  * narration and the presenter's voice sample; Kokoro stays the fallback
  * and the engine for Alice's everyday spoken replies.
  *
  * VOXCPM_URL / VOXCPM_TOKEN come from alice-backend/.env. The service
- * shares a 24 GB GPU with ComfyUI, so callers unload() it after a batch.
+ * shares unified memory with ComfyUI and the LLM, so callers unload() it after a batch.
  */
 
 const URL_ = () => (process.env.VOXCPM_URL ?? '').replace(/\/$/, '');
@@ -40,7 +40,7 @@ export async function voxcpmSpeak(text, voice) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-/** Free the laptop GPU for ComfyUI. Never throws. */
+/** Free its GPU memory for ComfyUI. Never throws. */
 export async function voxcpmUnload() {
   try {
     await fetch(`${URL_()}/unload`, { method: 'POST', headers: authHeaders(), body: '{}', signal: AbortSignal.timeout(10_000) });

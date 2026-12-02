@@ -1,6 +1,6 @@
 /**
  * Media generation for the explainer pipeline, using Alice's own models:
- *   voice      VoxCPM2 cloned voice on the laptop GPU (Kokoro fallback) —
+ *   voice      VoxCPM2 cloned voice (voxcpm-tts service, Kokoro fallback) —
  *              narration + a ~5s voice sample the presenter clips clone
  *   portrait   Krea 2 — one presenter image, reused for every clip
  *   images     Krea 2 — narrated-scene backgrounds (skipped for scenes
@@ -88,7 +88,7 @@ function dropCache(kind, filename) {
  */
 export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null } = {}) {
   const chosen = voice || pickVoice(plan.presenter);
-  // One engine per video (never a mix of voices): VoxCPM2 on the laptop GPU
+  // One engine per video (never a mix of voices): VoxCPM2 (local service)
   // when it's reachable and has this voice cloned, else Kokoro.
   const engine = forced ?? ((await voxcpmAvailable(chosen)) ? 'voxcpm' : 'kokoro');
   const speak = engine === 'voxcpm' ? (text) => voxcpmSpeak(text, chosen) : (text) => textToSpeech(text, { voice: chosen });
@@ -97,7 +97,7 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
   const ttsLex = lexiconFor(lexicon, 'tts');
   const presenterLex = lexiconFor(lexicon, 'presenter');
   const assets = plan.scenes.map(() => ({}));
-  onProgress(`Recording voiceover (${engine === 'voxcpm' ? `VoxCPM2 · ${chosen} clone, laptop GPU` : `Kokoro · ${chosen}`})…`);
+  onProgress(`Recording voiceover (${engine === 'voxcpm' ? `VoxCPM2 · ${chosen} clone` : `Kokoro · ${chosen}`})…`);
   try {
     for (const [i, scene] of plan.scenes.entries()) {
       const a = assets[i];
@@ -139,7 +139,7 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
     onProgress(`⚠ VoxCPM2 failed (${err.message}) — re-recording every line with Kokoro so the voice stays consistent`);
     return voicePhase(dir, plan, { voice, images, onProgress, engine: 'kokoro', pick });
   } finally {
-    // Free the laptop GPU before any ComfyUI work (presenter clips run there).
+    // Free VoxCPM2's memory before any ComfyUI work.
     if (engine === 'voxcpm') await voxcpmUnload();
   }
 }

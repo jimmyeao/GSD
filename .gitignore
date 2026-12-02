@@ -17,3 +17,6 @@ alice-backend/data/*.db-*.bak-*
 *.pem
 *.pem.bak-*
 .remember/tmp/
+
+# Blender clip templates: Python bytecode
+alice-backend/blender/**/__pycache__/

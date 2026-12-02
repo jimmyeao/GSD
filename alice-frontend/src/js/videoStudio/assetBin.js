@@ -13,7 +13,7 @@ const SOURCE_LABEL = { auto: 'made by the pipeline', regenerated: 'regenerated',
 const REGEN_HINT = {
   background: 'New Krea 2 image (GPU, ~1 min; queued with renders)',
   presenter: 'New LTX take with another seed (GPU, ~6 min)',
-  voice: 'New VoxCPM2 take (laptop GPU)',
+  voice: 'New VoxCPM2 take',
 };
 
 function preview(kind, url, { small = false } = {}) {

@@ -33,7 +33,8 @@ def reset():
 def setup_render(spec):
     s = bpy.context.scene
     r = s.render
-    r.engine = "CYCLES" if spec.get("engine") == "cycles" else "BLENDER_EEVEE"
+    engine = spec.get("engine", "eevee")
+    r.engine = "CYCLES" if engine in ("cycles", "cycles-cpu") else "BLENDER_EEVEE"
     r.resolution_x, r.resolution_y = int(spec["width"]), int(spec["height"])
     r.resolution_percentage = 100
     r.fps = int(spec["fps"])
@@ -57,10 +58,23 @@ def setup_render(spec):
         e.fast_gi_method = "GLOBAL_ILLUMINATION"
     else:
         c = s.cycles
-        c.device = "GPU"
+        # cycles-cpu: preview stills that never touch the GPU (it may be busy with the LLM).
+        c.device = "CPU" if engine == "cycles-cpu" else "GPU"
+        if c.device == "GPU":
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            prefs.compute_device_type = "OPTIX"
+            prefs.get_devices()
+            for d in prefs.devices:
+                d.use = d.type != "CPU"
         c.samples = int(spec.get("samples", 64))
+        c.use_adaptive_sampling = True
         c.use_denoising = True
+        try:
+            c.denoiser = "OPENIMAGEDENOISE" if c.device == "CPU" else "OPTIX"
+        except TypeError:
+            c.use_denoising = False  # denoiser not built in
         c.seed = 0
+        r.threads_mode = "AUTO"
     return s
 
 

@@ -64,7 +64,7 @@ export function validateThree(spec, scene = {}) {
  * @param {object} ctx  { dir, spec, images, phase, onProgress }
  * @param {object} [deps]  injectable for tests: { trace, make3d, hunyuan, memGb }
  */
-export async function prepareThree({ dir, spec, images = [], phase, onProgress = () => {} }, deps = {}) {
+export async function prepareThree({ dir, spec, images = [], phase, ensureGpu, onProgress = () => {} }, deps = {}) {
   const { trace = traceLogo } = deps;
   if (LOGO.includes(spec.template)) {
     if (phase !== 'cpu') return null;
@@ -79,7 +79,7 @@ export async function prepareThree({ dir, spec, images = [], phase, onProgress =
       const { photo, glb, have } = productPhoto(dir, images, spec.image);
       return { photo: photo.file, ...(have ? { glb } : {}) };
     }
-    return ensureProductModel(dir, images, spec.image, { onProgress }, deps);
+    return ensureProductModel(dir, images, spec.image, { onProgress, ensureGpu }, deps);
   }
   return null;
 }

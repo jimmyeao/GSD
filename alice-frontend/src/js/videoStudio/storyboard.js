@@ -14,7 +14,10 @@ const THREE_TEMPLATES = {
   'logo-extrude': 'Logo in 3D', 'particles-to-logo': 'Particles form the logo', 'product-turntable': 'Product on a turntable (3D model from a photo)',
 };
 const LOGO_TEMPLATES = ['logo-extrude', 'particles-to-logo'];
-const BLENDER_TEMPLATES = { 'product-hero': 'Product hero shot (3D model from a photo)', 'logo-3d': 'Logo in 3D', 'text-3d': 'Headline in 3D type' };
+const BLENDER_TEMPLATES = { 'product-hero': 'Product hero shot (3D model from a photo)', 'logo-3d': 'Logo in 3D', 'text-3d': 'Headline in 3D type', 'isometric-scene': 'Isometric diorama (parts of a system / steps)' };
+// "Label | img3" lines ⇄ isometric items (the image becomes that part's 3D model).
+const itemsToText = (items = []) => items.map(it => (it.image ? `${it.label} | ${it.image}` : it.label)).join('\n');
+const textToItems = (text) => lines(text).map(l => { const [label, image] = l.split(/\s*\|\s*/); return image ? { label, image } : { label }; });
 const HDRIS = { studio: 'Studio', city: 'City', sunset: 'Sunset', night: 'Night', interior: 'Interior' };
 const LAYOUTS = { bullets: 'Bullets', steps: 'Steps', stat: 'Big number', compare: 'Before / after', statement: 'Statement', showcase: 'Screenshot' };
 const MAX_SPEECH_WORDS = 28;
@@ -138,18 +141,21 @@ export function renderStoryboard(project, { onSave, assets }) {
       const hdri = el('select', { class: 'vs-input', disabled: ro }, Object.entries(HDRIS).map(([k, v]) => el('option', { value: k, selected: (spec.hdri ?? 'studio') === k }, v)));
       const text = el('input', { class: 'vs-input', disabled: ro, value: spec.text ?? e.headline ?? '' });
       const photo = el('select', { class: 'vs-input', disabled: ro }, photos.map(m => el('option', { value: m.id, selected: spec.image === m.id }, `${m.name} — ${m.kind}`)));
+      const parts = el('textarea', { class: 'vs-input', rows: 4, disabled: ro, value: itemsToText(spec.items ?? (e.steps?.length ? e.steps : e.bullets).map(label => ({ label }))) });
       const update = () => {
         const t = tpl.value;
-        set(i, 'visual', { kind: 'blender', spec: { template: t, hdri: hdri.value, ...(t === 'text-3d' ? { text: text.value } : {}), ...(t === 'product-hero' ? { image: photo.value || photos[0]?.id } : {}) } });
+        set(i, 'visual', { kind: 'blender', spec: { template: t, hdri: hdri.value, ...(t === 'text-3d' ? { text: text.value } : {}), ...(t === 'product-hero' ? { image: photo.value || photos[0]?.id } : {}), ...(t === 'isometric-scene' ? { items: textToItems(parts.value) } : {}) } });
       };
       tpl.addEventListener('change', () => { update(); rerender(); });
       for (const x of [hdri, photo]) x.addEventListener('change', update);
       text.addEventListener('input', update);
+      parts.addEventListener('input', update);
       body.append(field('Blender template', tpl, 'the animatic shows one rendered frame; the clip (~2 min per scene on the GPU) is made in the full render'),
         field('Lighting', hdri));
       if (spec.template === 'text-3d') body.append(field('3D text', text, 'up to 48 characters; *asterisks* mark accent words'));
       if (spec.template === 'product-hero') body.append(field('Product photo', photo, 'a clear photo on a plain background makes the best 3D model'));
       if (spec.template === 'logo-3d') body.append(el('div', { class: 'vs-hint' }, 'Uses the logo attached to this video.'));
+      if (spec.template === 'isometric-scene') body.append(field('Parts (one per line, in speaking order)', parts, `2-5, a few words each; "Label | ${photos[0]?.id ?? 'img1'}" makes that part a 3D model of the photo (up to 2)`));
     } else if (visualKind === 'three') {
       const spec = e.visual.spec ?? {};
       const hasLogo = (project.images ?? []).some(m => m.kind === 'logo');

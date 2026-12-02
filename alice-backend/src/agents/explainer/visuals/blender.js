@@ -6,26 +6,31 @@
  *                 slow orbit (the photo on a card when there is no model)
  *   logo-3d       the attached logo, traced (logoShape.js) and extruded with a bevel
  *   text-3d       the headline as 3D type, *highlighted* words in the accent colour
+ *   isometric-scene  2-5 labelled elements on a platform (isometric camera), rising in
+ *                 as the narration names them, joined by glowing connectors; an element
+ *                 with an attached photo becomes its Hunyuan3D model
  *
- * Phases: cpu → one still frame (the animatic shows the real look, ~2 s);
- * gpu → the full clip, RGBA PNG sequence → VP9 WebM with alpha, played over
- * the style's background. Runs in the render queue's exclusive GPU window
- * (after ComfyUI is freed). Clips and stills are content-hashed by every
+ * Phases: cpu → one still frame for the animatic, with Cycles on the CPU
+ * (~3 s; never touches the GPU while the LLM may be serving); gpu → the full
+ * clip with EEVEE, RGBA PNG sequence → VP9 WebM with alpha, played over the
+ * style's background — only after ctx.ensureGpu(), i.e. with the LLM paused
+ * (a Blender render next to live vLLM inference preceded a vLLM crash). Clips and stills are content-hashed by every
  * input (spec, size, length, colours, model, template source).
  */
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { shell, escRaw, r2 } from '../layouts.js';
+import { shell, escRaw, r2, revealTimes } from '../layouts.js';
 import { resolveStyle, headCss, entrance } from '../styles.js';
-import { SAFE_AREAS } from '../timeline.js';
+import { SAFE_AREAS, alignScriptWords } from '../timeline.js';
 import { traceLogo } from './logoShape.js';
 import { inProject, productPhoto, ensureProductModel, availableGb } from './productModel.js';
 import { visibleColor } from './three.js';
 import { runBlender, encodeAlphaWebm, blenderAvailable, RENDER_SCRIPT, TEMPLATE_DIR } from './blenderRun.js';
 
-export const BLENDER_TEMPLATES = ['product-hero', 'logo-3d', 'text-3d'];
+export const BLENDER_TEMPLATES = ['product-hero', 'logo-3d', 'text-3d', 'isometric-scene'];
+const MAX_ITEM_MODELS = 2; // each Hunyuan3D model is ~4 min and ~32 GB
 const HDRIS = ['studio', 'city', 'sunset', 'night', 'interior', 'sunrise', 'courtyard', 'forest'];
 const FPS = 30;
 const MAX_TEXT = 48;
@@ -44,6 +49,16 @@ export function validateBlender(spec, scene = {}) {
   if (template === 'product-hero') {
     if (!/^img\d{1,3}$/.test(String(spec.image ?? ''))) return { error: 'product-hero needs "image": the id of an attached product photo' };
     out.image = spec.image;
+  }
+  if (template === 'isometric-scene') {
+    const raw = [spec.items, scene.steps, scene.bullets].find(a => Array.isArray(a) && a.length >= 2) ?? [];
+    let models = 0;
+    out.items = raw.slice(0, 5).map((it) => {
+      const label = String(typeof it === 'string' ? it : it?.label ?? '').replace(/[*<>\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
+      const image = typeof it === 'object' && /^img\d{1,3}$/.test(String(it?.image ?? '')) && models < MAX_ITEM_MODELS ? (models++, it.image) : null;
+      return label ? { label, ...(image ? { image } : {}) } : null;
+    }).filter(Boolean);
+    if (out.items.length < 2) return { error: 'isometric-scene needs 2-5 labelled items' };
   }
   if (template === 'text-3d') {
     const text = String(spec.text ?? scene.headline ?? '').replace(/[<>\n\r]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -77,27 +92,52 @@ export function renderSpec({ dir, scene, spec, plan, duration, inputs }) {
     template: spec.template, width: box.width, height: box.height, fps: FPS, frames,
     engine: hero ? 'cycles' : 'eevee', samples: hero ? 48 : 32, hdri: spec.hdri, colors,
     ...(spec.template === 'text-3d' ? { text: spec.text, font } : {}),
+    ...(spec.template === 'isometric-scene' ? {
+      font,
+      items: spec.items.map((it, k) => ({ label: it.label, ...(inputs.models?.[k] ? { glb: inProject(dir, inputs.models[k]) } : {}) })),
+      // Each element rises in as the narration names it (evenly spaced without word timings).
+      reveal: revealTimes(spec.items.map(it => it.label), inputs.words ?? [], { firstAt: 0.5, gap: 0.6, latest: Math.max(0.6, (duration ?? 6) - 1.5) }).map(t => Math.max(1, Math.round(t * FPS))),
+    } : {}),
     ...(inputs.shapes ? { shapes: inputs.shapes, aspect: inputs.aspect } : {}),
     ...(inputs.glb ? { glb: inProject(dir, inputs.glb) } : {}),
     ...(inputs.photo && !inputs.glb ? { photo: inProject(dir, inputs.photo) } : {}),
   };
-  const key = createHash('sha1').update(JSON.stringify({ ...json, glb: inputs.glb ?? null, photo: inputs.photo ?? null, src: sourceHash() })).digest('hex').slice(0, 12);
+  // Cache key: project-relative inputs (absolute paths differ between project copies).
+  const keyed = { ...json, glb: inputs.glb ?? null, photo: inputs.photo ?? null, items: json.items?.map((it, k) => ({ label: it.label, glb: inputs.models?.[k] ?? null })), src: sourceHash() };
+  const key = createHash('sha1').update(JSON.stringify(keyed)).digest('hex').slice(0, 12);
   return { json, key, frames };
 }
 
-async function inputsFor({ dir, spec, images, phase, onProgress }, deps) {
+async function inputsFor(ctx, deps) {
+  const { dir, spec, images, phase, asset, onProgress } = ctx;
   if (spec.template === 'logo-3d') {
     const logo = images.find(i => i.kind === 'logo');
     if (!logo) throw new Error('no logo is attached to this video');
     const t = await (deps.trace ?? traceLogo)(inProject(dir, logo.file));
     return { shapes: t.shapes, aspect: t.aspect, logoColor: t.color };
   }
+  if (spec.template === 'isometric-scene') {
+    const models = [];
+    for (const [k, it] of spec.items.entries()) {
+      if (!it.image) continue;
+      if (phase === 'cpu') {
+        const { glb, have } = productPhoto(dir, images, it.image);
+        if (have) models[k] = glb;
+      } else {
+        models[k] = (await ensureProductModel(dir, images, it.image, { onProgress, ensureGpu: ctx.ensureGpu }, deps)).glb;
+      }
+    }
+    // Word timings from the script and the voice length — the same estimate the animatic
+    // uses (the full render's whisper timings come after the GPU phase).
+    const len = asset?.voiceDur ?? asset?.clipDur ?? asset?.ttsDur;
+    return { models, words: len ? alignScriptWords(ctx.scene.speech ?? '', [], len) : [] };
+  }
   if (spec.template === 'product-hero') {
     if (phase === 'cpu') {
       const { photo, glb, have } = productPhoto(dir, images, spec.image);
       return { photo: photo.file, ...(have ? { glb } : {}) };
     }
-    return ensureProductModel(dir, images, spec.image, { onProgress }, deps);
+    return ensureProductModel(dir, images, spec.image, { onProgress, ensureGpu: ctx.ensureGpu }, deps);
   }
   return {};
 }
@@ -122,11 +162,13 @@ export async function prepareBlender(ctx, deps = {}) {
   if (phase === 'cpu') {
     if (existsSync(join(dir, still))) return done();
     onProgress(`Scene ${index + 1}: Blender preview frame…`);
-    writeFileSync(specFile, JSON.stringify({ ...json, still: Math.max(1, Math.round(frames * 0.6)) }));
-    await run(specFile, work, { timeoutMs: 120_000 });
+    // Cycles on the CPU (24 spp, denoised): the preview never touches the GPU.
+    writeFileSync(specFile, JSON.stringify({ ...json, engine: 'cycles-cpu', samples: 24, still: Math.max(1, Math.round(frames * 0.6)) }));
+    await run(specFile, work, { timeoutMs: 180_000, env: { CUDA_VISIBLE_DEVICES: '' } });
     copyFileSync(join(work, 'still.png'), join(dir, still));
     return done();
   }
+  await (ctx.ensureGpu ?? (async () => {}))(); // LLM paused, ComfyUI's models freed
   if (memGb() < MIN_FREE_GB) throw new Error(`only ${memGb().toFixed(0)} GB memory free — not enough for a Blender render`);
   onProgress(`Scene ${index + 1}: rendering the Blender clip (${frames} frames, ${json.engine === 'cycles' ? 'Cycles' : 'EEVEE'})…`);
   writeFileSync(specFile, JSON.stringify(json));
@@ -177,7 +219,7 @@ export const blenderKind = {
   phase: 'gpu',
   phases: ['cpu', 'gpu'],
   available: () => blenderAvailable(),
-  plannerHint: 'a cinematic, photoreal 3D clip rendered in Blender — slower to make, so use it at most once per video, for a hero moment. The headline shows above it, except text-3d (which IS the headline, in 3D). spec: { "template": "product-hero" (an attached product PHOTO as a 3D model on a lit pedestal) | "logo-3d" (the attached logo extruded in 3D — only if a logo is attached) | "text-3d" (the headline as 3D type; *asterisks* mark accent words), "image"?: id of the attached product photo (product-hero), "hdri"?: "studio" | "city" | "sunset" | "night" | "interior" (lighting mood) }',
+  plannerHint: 'a cinematic, photoreal 3D clip rendered in Blender — slower to make, so use it at most once per video, for a hero moment. The headline shows above it, except text-3d (which IS the headline, in 3D). spec: { "template": "product-hero" (an attached product PHOTO as a 3D model on a lit pedestal) | "logo-3d" (the attached logo extruded in 3D — only if a logo is attached) | "text-3d" (the headline as 3D type; *asterisks* mark accent words) | "isometric-scene" (2-5 parts of a system or steps of a workflow as a little 3D diorama, each rising in as it is named), "image"?: id of the attached product photo (product-hero), "items"?: [2-5 short labels in speaking order, or {"label", "image"} to show an attached product photo as that part] (isometric-scene), "hdri"?: "studio" | "city" | "sunset" | "night" | "interior" (lighting mood) }',
   validate: (spec, scene) => validateBlender(spec, scene),
   prepare: (ctx) => prepareBlender(ctx),
   build: (compId, scene, spec, info) => buildBlenderHtml(compId, scene, spec, info),

@@ -1,7 +1,8 @@
 /**
  * One-scene media regeneration for the Video Studio asset bin (Phase 3):
  * a new background (Krea 2), presenter clip (LTX-2.3, new seed) or voice
- * take (VoxCPM2), or an uploaded replacement background. Each returns the
+ * take (VoxCPM2), or an uploaded replacement background. Everything runs on
+ * this box (DGX Spark). Each returns the
  * version to file in the bin ({kind, key, file, source, engine?}); the
  * caller files it and makes it the pick. GPU work goes through the render
  * queue (gpu.comfy) so it batches with full renders.
@@ -13,8 +14,6 @@ import { createHash } from 'node:crypto';
 import { config } from '../../config.js';
 import { generateImage } from '../comfyClient.js';
 import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload } from '../../services/voxcpmClient.js';
-import { remoteWorkerFor, resolveNeeds, workerModels } from '../../comfyWorkers.js';
-import { TALKING_HEAD_NEEDS } from '../talkingHeadClient.js';
 import { BACKGROUND_SUFFIX, fetchComfyOutput, voicePhase, presenterPhase, pickVoice, assetKey } from './assets.js';
 import { loadLexicon, lexiconFor, applyPronunciations } from './pronounce.js';
 import { binKeys } from './assetBin.js';
@@ -51,22 +50,18 @@ async function newPresenterClip(dir, plan, ctx, i, { gpu, onProgress, voice, por
   // Clip length comes from the line's voice read (cached from the animatic/render).
   const { assets, voiceRefFile } = await voicePhase(dir, plan, { voice, images: ctx.images ?? [], onProgress, pick });
   const seed = Math.floor(Math.random() * 2 ** 31);
-  const on = (ep, ckpt, workerName) => presenterPhase(dir, plan, assets, { endpoint: ep, ckpt, workerName, portraitFile, voiceRefFile, seed, onProgress, only: [i] });
-  // The laptop GPU when it has the models (no LLM pause), else the local one.
-  const remote = await remoteWorkerFor(TALKING_HEAD_NEEDS);
-  let failed = [i];
-  if (remote) {
-    const ckpt = resolveNeeds(TALKING_HEAD_NEEDS, await workerModels(remote.endpoint))[0];
-    failed = await on(remote.endpoint, ckpt, remote.name).catch(() => [i]);
-  }
-  if (failed.length) failed = await gpu.comfy(async (ensureLocal) => { await ensureLocal(); return on(endpoint, undefined, 'local'); });
+  // On this box's ComfyUI (DGX Spark), in the render queue's GPU window.
+  const failed = await gpu.comfy(async (ensureLocal) => {
+    await ensureLocal();
+    return presenterPhase(dir, plan, assets, { endpoint, workerName: 'local', portraitFile, voiceRefFile, seed, onProgress, only: [i] });
+  });
   if (failed.length) fail(`the presenter clip for scene ${i + 1} failed — see the progress log`);
   return { file: assets[i].clipFile, source: 'regenerated' };
 }
 
 async function newVoiceTake(dir, plan, i, { voice, onProgress, speak = voxcpmSpeak, available = voxcpmAvailable, unload = voxcpmUnload }) {
   const chosen = voice || pickVoice(plan.presenter);
-  if (!(await available(chosen))) fail('New voice takes need VoxCPM2 on the laptop GPU, which isn\'t reachable right now (Kokoro reads a line the same way every time — reword it instead).');
+  if (!(await available(chosen))) fail('New voice takes need the VoxCPM2 voice service (voxcpm-tts on this box), which isn\'t reachable right now (Kokoro reads a line the same way every time — reword it instead).');
   const spoken = applyPronunciations(plan.scenes[i].speech, lexiconFor(loadLexicon(plan.pronunciations), 'tts'));
   onProgress(`New voice take for scene ${i + 1} (VoxCPM2 · ${chosen})…`);
   try {

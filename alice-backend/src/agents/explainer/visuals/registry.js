@@ -26,7 +26,9 @@
  *     plannerHint: string                         one line for the planner prompt
  *     validate(spec, scene): { spec } | { error } untrusted LLM spec → clean spec
  *     prepare?(ctx): Promise<object|void>         makes assets; result merged into assets[i].visual
- *                    ctx: { dir, index, scene, spec, asset, images, phase, plan, duration, onProgress }
+ *                    ctx: { dir, index, scene, spec, asset, images, phase, plan, duration, ensureGpu, onProgress }
+ *                    ensureGpu(): call right before real GPU work in the gpu phase — the
+ *                    pipeline pauses the LLM and frees ComfyUI's models for it
  *                    (duration: the scene's length in seconds when known — the full render)
  *     build(compId, scene, spec, info): string    scene sub-composition HTML
  *   }
@@ -141,7 +143,7 @@ export function buildSceneHtml(compId, scene, info, { onWarning = () => {} } = {
  * demotes that scene to "layout" (plan is mutated) and becomes a warning.
  * @returns {Promise<string[]>} warnings
  */
-export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [], durations = [] } = {}) {
+export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [], durations = [], ensureGpu = async () => {} } = {}) {
   const warnings = [];
   for (const [i, scene] of plan.scenes.entries()) {
     const v = visualOf(scene);
@@ -149,7 +151,7 @@ export async function runVisualPhase(phase, dir, plan, assets, { onProgress = ()
     if (!def.phases.includes(phase) || !def.prepare) continue;
     onProgress(`Scene ${i + 1}: preparing ${def.label}…`);
     try {
-      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, plan, duration: durations[i], onProgress });
+      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, plan, duration: durations[i], ensureGpu, onProgress });
       if (out) assets[i].visual = { ...(assets[i].visual ?? {}), ...out };
     } catch (err) {
       warnings.push(`scene ${i + 1}: ${def.label} failed (${err.message}) — standard layout used`);

@@ -103,7 +103,7 @@ export async function regenerateSceneAsset(convId, i, kind, ui, { queue = videoQ
       onProgress: (m) => ui.progress(m),
     };
     const v = kind === 'voice'
-      ? await regenerate(dir, state.plan, i, kind, o) // laptop GPU (VoxCPM2) — no ComfyUI, so not queued
+      ? await regenerate(dir, state.plan, i, kind, o) // VoxCPM2 service — no ComfyUI, so not queued
       : await queue.run({ label: `${state.plan.title} — scene ${i + 1} ${kind}`, userId: ui.userId, convId: Number(convId), onProgress: o.onProgress },
         (gpu) => regenerate(dir, state.plan, i, kind, { ...o, gpu }));
     addVersion(state.assetBin ??= {}, kind, v.key, v, { pick: true });

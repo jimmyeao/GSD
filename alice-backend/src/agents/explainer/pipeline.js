@@ -7,7 +7,7 @@
  *   (planner.js)    questions → plan → revisions                             [LLM up]
  *   makeAnimatic    draft render: real voice + layouts + attached media,
  *                   placeholders for presenter/backgrounds — ~1 min, no GPU
- *   produceVideo    voice → one ComfyUI session (portrait, backgrounds,
+ *   produceVideo    voice → one ComfyUI session on this box (portrait, backgrounds,
  *                   ID-LoRA presenter clips, music, sfx) → whisper-timed
  *                   captions → compose → check → render                    [LLM stopped during ComfyUI]
  *
@@ -27,8 +27,6 @@ import { planExplainer } from './planner.js';
 import { voicePhase, comfyPhase, presenterPhase, backgroundFile } from './assets.js';
 import { focusPhase } from './focus.js';
 import { captureSite, harvestCapture } from './capture.js';
-import { remoteWorkerFor, resolveNeeds, workerModels } from '../../comfyWorkers.js';
-import { TALKING_HEAD_NEEDS } from '../talkingHeadClient.js';
 import { layoutTimeline, buildIndexHtml, alignScriptWords, SAFE_AREAS } from './timeline.js';
 import { buildSceneHtml, runVisualPhase, migratePlan, visualScripts } from './visuals/index.js';
 import { writeScenes } from './sceneWriter.js';
@@ -50,6 +48,13 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+/** Ask ComfyUI to drop its cached models (keeps running; the next job reloads what it needs). Never throws. */
+export async function freeComfyModels(endpoint, fetchFn = fetch) {
+  try {
+    await fetchFn(`${endpoint}/free`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(30_000) });
+  } catch { /* not running = nothing cached */ }
+}
 
 /** LLM used for planning/revisions/scene HTML. Overridable for model A/B tests. */
 export function explainerLLM() {
@@ -295,43 +300,28 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
   // from their Kokoro reads), so the music bed can be generated to length.
   const estimate = layoutTimeline(plan.scenes, assets.map(a => ({ ...a, clipDur: a.clipSeconds })));
   const musicSeconds = estimate.at(-1).start + estimate.at(-1).duration;
-  // Presenter clips go to an idle remote worker (laptop GPU) when one has
-  // the models — in parallel with the local GPU's work, and without pausing
-  // the LLM for them. The local GPU only starts if it has uncached work.
-  const hasPresenter = plan.scenes.some(s => s.type === 'presenter');
-  const remote = hasPresenter ? await remoteWorkerFor(TALKING_HEAD_NEEDS) : null;
-  let remoteRun = null;
-  const media = await gpu.comfy((ensureLocal) => comfyPhase(dir, plan, assets, {
-      endpoint: config.models.comfyui.endpoint, ensureLocal, voiceRefFile, musicSeconds, seed, onProgress, pick,
-      presenters: !remote,
-      onPortrait: (portraitFile) => {
-        if (!remote) return;
-        onProgress(`Presenter clips → ${remote.name} (runs alongside the rest)`);
-        remoteRun = (async () => {
-          const ckpt = resolveNeeds(TALKING_HEAD_NEEDS, await workerModels(remote.endpoint))[0];
-          return presenterPhase(dir, plan, assets, { endpoint: remote.endpoint, ckpt, workerName: remote.name, portraitFile, voiceRefFile, seed, onProgress, pick });
-        })().catch((err) => { onProgress(`⚠ ${remote.name} failed (${err.message})`); return plan.scenes.map((sc, i) => (sc.type === 'presenter' ? i : -1)).filter(i => i >= 0); })
-          .then(failed => ({ failed, portraitFile }));
-      },
-    }));
-  if (remoteRun) {
-    const { failed, portraitFile } = await remoteRun;
-    if (failed.length) {
-      // Remote worker dropped out — finish those clips on the local GPU.
-      onProgress(`Retrying ${failed.length} presenter clip(s) locally…`);
-      const still = await gpu.comfy(async (ensureLocal) => {
-        await ensureLocal();
-        return presenterPhase(dir, plan, assets, { endpoint: config.models.comfyui.endpoint, portraitFile, voiceRefFile, seed, onProgress, only: failed, pick });
-      });
-      for (const i of still) { media.warnings.push(`presenter clip for scene ${i + 1} failed — narrated instead`); media.demote(i); }
-    }
-  }
-
-  // Visual kinds that render on the GPU (Blender, …) run once ComfyUI has
-  // released its memory, before the LLM is needed again; then CPU ones.
-  // Scene lengths are final now (presenter clips are made) — clip-rendering kinds (Blender) need them.
-  const durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
-  media.warnings.push(...await gpu.exclusive(() => runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images, durations })));
+  // Everything renders on this box (DGX Spark): presenter clips run in the
+  // same ComfyUI session as the images and music, in the render queue's GPU window.
+  let durations;
+  const media = await gpu.comfy(async (ensureLocal) => {
+    const m = await comfyPhase(dir, plan, assets, {
+      endpoint: config.models.comfyui.endpoint, ensureLocal, voiceRefFile, musicSeconds, seed, onProgress, pick, presenters: true,
+    });
+    // GPU visual kinds (Blender clips, Hunyuan3D models) run in this same slot,
+    // where the LLM is paused: vLLM died with a CUDA illegal-memory-access while
+    // a Blender render shared the GPU with live inference (2026-12-02), so they
+    // must never overlap. A kind calls ensureGpu() only before real GPU work —
+    // fully cached clips never pause the LLM. Scene lengths are final now.
+    durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
+    let ready = null;
+    const ensureGpu = () => (ready ??= (async () => {
+      onProgress('Pausing the LLM while 3D clips/models render on the GPU…');
+      await ensureLocal();
+      await freeComfyModels(config.models.comfyui.endpoint); // their memory goes to Blender / Hunyuan3D
+    })());
+    m.warnings.push(...await runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images, durations, ensureGpu }));
+    return m;
+  });
   media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images, durations }));
 
   // Captions (CPU, while the LLM restarts): script words, whisper timing.

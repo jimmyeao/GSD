@@ -431,7 +431,32 @@ EEVEE templates must enable raytracing / probes or metal and glass render dark.
 - Tests: spec validation, cache key, prepare (Blender stubbed), runner
   (exit/marker, timeout and cancel kill, mocked spawn), HTML; real render
   behind RENDER_TESTS=1.
-- Not yet: `isometric-scene` template, the laptop worker, LLM-authored bpy.
+- Everything on the DGX Spark (user decision 2026-12-02): the laptop
+  worker is dropped from this phase; presenter clips no longer go to the
+  laptop's ComfyUI (pipeline.js / regenerate.js); VoxCPM2 already ran here
+  (`voxcpm-tts` service) — stale "laptop" wording fixed.
+- `isometric_scene` template: 2-5 labelled elements on a platform,
+  orthographic camera, each rising in as the narration names it (script ×
+  voice-length timing, the same estimate the animatic uses), glowing
+  connectors drawing on, camera-facing labels; up to two elements can be
+  the Hunyuan3D model of an attached photo.
+- **vLLM crash and the rule it led to:** vLLM's engine died with "CUDA
+  error: an illegal memory access" while a Blender EEVEE render ran next
+  to active inference (14:25:39). Blender next to an *idle* vLLM had been
+  fine all day, and the cause isn't proven, so: GPU visual work (Blender
+  clips, Hunyuan3D models) now runs inside the render's ComfyUI slot, where
+  the LLM is paused, via `ctx.ensureGpu()` (pauses the LLM through the
+  ComfyUI lease if needed and frees ComfyUI's models; cached clips never
+  call it). Animatic stills render with Cycles on the CPU (24 spp,
+  OIDN-denoised, ~3 s, CUDA hidden) so the storyboard step never touches
+  the GPU. The runner also kills live Blender groups when Node exits (an
+  orphaned render was found after a killed test run).
+- Planner guidance: one cinematic hero moment → blender; parts of a system
+  → isometric-scene; at most one blender scene per video.
+- Not done: a verification render of isometric-scene + "hero" (Cycles GPU)
+  quality through the pipeline (template stills verified; the full run was
+  stopped after the vLLM crash and needs the user's go-ahead), a real
+  planner run with the Blender guidance, LLM-authored bpy (optional).
 
 **Design — headless, templated, not interactive MCP.** Blender MCP exists to
 let a chat agent poke a running Blender UI; Alice needs repeatable batch

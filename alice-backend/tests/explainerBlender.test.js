@@ -36,6 +36,20 @@ describe('blender spec validation', () => {
     assert.equal(validateBlender({ template: 'text-3d', text: '<script>\nx' }).spec.text, 'script x');
     assert.match(validateBlender({ template: 'text-3d', text: '**' }, scene({ headline: '' })).error, /text/);
   });
+  it('isometric-scene: 2-5 clean items, at most two with product models', () => {
+    const v = validateBlender({ template: 'isometric-scene', items: ['<b>Cloud</b>', { label: 'Agent', image: 'img1' }, { label: 'Library', image: 'img2' }, { label: 'Screens', image: 'img3' }, 'Five', 'Six'] }).spec;
+    assert.deepEqual(v.items.map(i => i.label), ['b Cloud /b', 'Agent', 'Library', 'Screens', 'Five']);
+    assert.deepEqual(v.items.map(i => i.image ?? null), [null, 'img1', 'img2', null, null], 'third photo ignored');
+    assert.deepEqual(validateBlender({ template: 'isometric-scene' }, scene({ steps: ['A', 'B'] })).spec.items, [{ label: 'A' }, { label: 'B' }]);
+    assert.match(validateBlender({ template: 'isometric-scene', items: ['solo'] }).error, /2-5/);
+  });
+  it('isometric reveals follow the narration and stay inside the clip', () => {
+    const { json } = renderSpec({ dir, scene: scene(), spec: { template: 'isometric-scene', hdri: 'studio', items: [{ label: 'Cloud' }, { label: 'Agent' }, { label: 'Screens' }] }, plan: plan(), duration: 6,
+      inputs: { models: [], words: [{ text: 'cloud', start: 0.4, end: 0.8 }, { text: 'agent', start: 2.0, end: 2.4 }, { text: 'screens', start: 3.5, end: 3.9 }] } });
+    assert.equal(json.items.length, 3);
+    assert.ok(json.reveal.every((f, k) => f >= 1 && f < json.frames && (k === 0 || f > json.reveal[k - 1])), JSON.stringify(json.reveal));
+    assert.ok(Math.abs(json.reveal[1] - 2.0 * 30) <= 15, 'second item rises near "agent"');
+  });
   it('is a registered cpu+gpu kind when Blender is installed', () => {
     assert.deepEqual(blenderKind.phases, ['cpu', 'gpu']);
     if (!blenderAvailable()) return;
@@ -167,5 +181,53 @@ describe('real Blender render', { skip: (!process.env.RENDER_TESTS || !blenderAv
     await runBlender(join(out, 'spec.json'), out, { timeoutMs: 120_000 });
     assert.ok(readFileSync(join(out, 'still.png')).subarray(1, 4).toString() === 'PNG');
     rmSync(out, { recursive: true, force: true });
+  });
+});
+
+describe('GPU work never overlaps live LLM inference', () => {
+  const order = [];
+  const deps = {
+    run: async (specFile, outDir, o) => {
+      const s = JSON.parse(readFileSync(specFile, 'utf8'));
+      order.push(['run', s.still ? 'still' : 'clip', s.engine, o?.env?.CUDA_VISIBLE_DEVICES]);
+      if (s.still) writeFileSync(join(outDir, 'still.png'), 'PNG');
+      else writeFileSync(join(outDir, 'f_0001.png'), 'PNG');
+    },
+    encode: async (d, fps, out) => { writeFileSync(out, 'WEBM'); return { file: out, frames: 1 }; },
+    trace: async () => ({ shapes: [{ outer: [[0, 0], [1, 0], [0, 1]], holes: [] }], aspect: 1, color: '#ffffff' }),
+    memGb: () => 64,
+  };
+  const ctx = (phase) => ({ dir, index: 0, scene: scene(), spec: { template: 'logo-3d', hdri: 'night', quality: 'standard' }, images, plan: plan(), duration: 3, phase,
+    ensureGpu: async () => { order.push(['ensureGpu']); }, onProgress: () => {} });
+  it('the animatic still: Cycles on the CPU, CUDA hidden, no LLM pause', async () => {
+    order.length = 0;
+    await prepareBlender(ctx('cpu'), deps);
+    assert.deepEqual(order, [['run', 'still', 'cycles-cpu', '']]);
+  });
+  it('the clip: the LLM is paused first; a cached clip never pauses it', async () => {
+    order.length = 0;
+    await prepareBlender(ctx('gpu'), deps);
+    assert.deepEqual(order.map(o => o[0] === 'run' ? `run:${o[1]}:${o[2]}` : o[0]), ['ensureGpu', 'run:clip:eevee']);
+    order.length = 0;
+    await prepareBlender(ctx('gpu'), deps);
+    assert.deepEqual(order, [], 'cached — no GPU, no pause');
+  });
+  it('Hunyuan3D models wait for the pause too', async () => {
+    const { ensureProductModel } = await import('../src/agents/explainer/visuals/productModel.js');
+    const seq = [];
+    const d2 = mkdtempSync(join(tmpdir(), 'blender-hy-'));
+    mkdirSync(join(d2, 'assets'));
+    writeFileSync(join(d2, 'assets/p.png'), 'P');
+    await ensureProductModel(d2, [{ id: 'img1', kind: 'photo', file: 'assets/p.png' }], 'img1', { ensureGpu: async () => seq.push('pause') },
+      { hunyuan: async () => true, memGb: () => 64, make3d: async (_p, work, name) => { seq.push('hunyuan'); writeFileSync(join(work, `${name}.glb`), 'G'); } });
+    assert.deepEqual(seq, ['pause', 'hunyuan']);
+    rmSync(d2, { recursive: true, force: true });
+  });
+  it('freeing ComfyUI models never throws', async () => {
+    const { freeComfyModels } = await import('../src/agents/explainer/pipeline.js');
+    let body;
+    await freeComfyModels('http://comfy.test', async (_u, o) => { body = JSON.parse(o.body); });
+    assert.deepEqual(body, { unload_models: true, free_memory: true });
+    await freeComfyModels('http://comfy.test', async () => { throw new Error('ECONNREFUSED'); });
   });
 });
