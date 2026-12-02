@@ -308,7 +308,7 @@ mocked pipeline; queue batching tests; frontend smoke via the run skill.
 
 ## Phase 4 — Three.js 3D scenes
 
-**Status: first slice built 2026-12-02 (uncommitted).**
+**Status: done 2026-12-02** (first slice 2bbfd7a; the rest below).
 - Spike first, as planned: HyperFrames 0.8.134 ships a `three` runtime
   adapter (waits on `THREE.DefaultLoadingManager`, dispatches `hf-seek`).
   A 10 s 1080p WebGL turntable rendered in 9 s; two renders were
@@ -342,10 +342,30 @@ mocked pipeline; queue batching tests; frontend smoke via the run skill.
 - Tests: spec validation, logo tracing, prepare (Hunyuan stubbed, caching),
   HTML escaping, template determinism lint, index script loading; opt-in
   real render twice → identical frames (`RENDER_TESTS=1`).
-- Not yet: a real Hunyuan3D run inside the pipeline (tested with an
-  existing Hunyuan GLB; the worker shares memory with the running LLM, so
-  the first run should be watched), creative-mode/critique tuning for 3D
-  scenes, more templates.
+- Hunyuan3D in the pipeline, run for real through the render queue's
+  exclusive GPU window: 225 s for a textured model; MemAvailable fell
+  42 → 10.4 GB (~32 GB peak), so it only starts with ≥ 40 GB free
+  (`HUNYUAN3D_MIN_FREE_GB`), and only for kind "photo" (screenshots stay a
+  card). Hunyuan bakes a photo's floor shadow into a thin base plate.
+- Planner: concrete guidance on when a diagram / each 3D template fits (1-2
+  scenes, never on media scenes). A 3D visual asked for on a title/outro
+  card moves to the neighbouring middle scene. The plan retry now restates
+  the schema (the local model sometimes answers in its own "video script"
+  shape — measured 4 of 5 failures on one brief before, 0 of 3 after).
+- Frame check: objective problems (clipped / overlap) now come from
+  `hyperframes inspect` (DOM geometry at the sampled times; only text
+  issues — decorative layers overflow by design), so they are measured,
+  not guessed. Vision-model clipped/overlap claims are confirmed only when
+  the layout check found the same problem in that scene; the vision model's
+  other checks stay advisory notes. Measured on a 3D video: before, 3
+  false "confirmed" clipped claims; after, none, while a deliberately
+  broken scene was confirmed with its exact text. If inspection can't run,
+  the yes/no + neutral vision double-check is the fallback. 3D scenes are
+  described to the vision model and their labels are the expected text.
+- Renders: HyperFrames gets `--max-old-space-size=6144` (it warned 6
+  capture workers exceed its default heap — matched an intermittent
+  failure); a failed render now reports its error lines, not progress noise.
+- More templates are additions, not missing pieces.
 
 `three` visual kind. Templates, not free-form: `product-turntable`,
 `logo-extrude`, `orbit-reveal`, `exploded-view`, `particles-to-logo`.

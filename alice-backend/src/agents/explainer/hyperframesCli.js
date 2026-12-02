@@ -35,6 +35,9 @@ export function hyperframesEnv() {
     PATH: `${LOCAL_BIN}:${process.env.PATH}`,
     HYPERFRAMES_BROWSER_PATH: process.env.HYPERFRAMES_BROWSER_PATH ?? '/snap/bin/chromium',
     HYPERFRAMES_SKIP_SKILLS: '1',
+    // HyperFrames runs ~6 capture workers on this box and warns that its default
+    // ~4 GB V8 heap only supports ~4 (an intermittent render failure matched it).
+    NODE_OPTIONS: process.env.NODE_OPTIONS ?? '--max-old-space-size=6144',
     DO_NOT_TRACK: '1',
     NO_COLOR: '1',
   };
@@ -116,13 +119,36 @@ export async function checkProject(dir) {
 }
 
 /** Render index.html to an MP4. Returns the output path. */
+/**
+ * Layout inspection (`hyperframes inspect`): DOM geometry at the given
+ * times — text off the canvas, outside its box, or under an opaque element.
+ * @returns {Promise<object[]>} issues [{code, severity, time, selector, text, message}]
+ */
+export async function inspectLayout(dir, times) {
+  const at = [...new Set(times.map(t => Math.max(0, t).toFixed(2)))].join(',');
+  const { stdout, stderr } = await hf(['inspect', '--json', '--at', at, '--max-issues', '400', '--no-collapse-static'], { cwd: dir, timeoutMs: 180_000 });
+  const i = stdout.indexOf('{');
+  try {
+    return JSON.parse(stdout.slice(i)).issues ?? [];
+  } catch {
+    throw new Error(`hyperframes inspect produced no JSON: ${(stderr || stdout).slice(0, 200)}`);
+  }
+}
+
+/** The informative part of a failed render's output (its routine progress/probe lines say nothing). */
+export function renderErrorText(out) {
+  const lines = String(out).split('\n').map(l => l.trim()).filter(Boolean);
+  const errs = lines.filter(l => /error|fail|heap|exception|cannot|could not|killed|ENOMEM|out of memory/i.test(l) && !/beginFrame probe|falling back to screenshot|non-blocking/i.test(l));
+  return (errs.length ? errs.slice(-8).join('\n') : lines.slice(-6).join('\n')).slice(-1500) || 'no output';
+}
+
 export async function renderProject(dir, outPath, { quality = 'delivery', fps = 30 } = {}) {
   const { code, stdout, stderr, killed } = await hf(
     ['render', '--output', outPath, '--quality', quality, '--fps', String(fps), '--quiet'],
     { cwd: dir, timeoutMs: 1_800_000 },
   );
   if (code !== 0 || !existsSync(outPath)) {
-    throw new Error(`hyperframes render failed${killed ? ' (timed out)' : ''}: ${(stderr || stdout).slice(-600)}`);
+    throw new Error(`hyperframes render failed${killed ? ' (timed out)' : ''}: ${renderErrorText(`${stderr}\n${stdout}`)}`);
   }
   return outPath;
 }

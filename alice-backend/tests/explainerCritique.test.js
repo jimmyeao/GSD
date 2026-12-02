@@ -20,12 +20,13 @@ const slots = [{ start: 0, duration: 4 }, { start: 4, duration: 6 }, { start: 10
  * fetch mock: critique replies per scene index (parsed from the prompt);
  * verification questions get `confirm`. Records calls.
  */
-function visionFetch(replies, calls = [], confirm = '{"confirmed": true}') {
+function visionFetch(replies, calls = [], confirm = '{"confirmed": true}', neutral = '{"problems": ["something"]}') {
   const reply = (r) => ({ ok: true, json: async () => ({ choices: [{ message: { content: r } }] }) });
   return async (url, init) => {
     const body = JSON.parse(init.body);
     const text = body.messages[0].content[0].text;
     if (text.startsWith('Look very carefully')) { calls.push({ verify: /claimed: "([^"]+)"/.exec(text)[1] }); return reply(confirm); }
+    if (text.startsWith('Check these video frames')) { calls.push({ neutral: true }); return reply(neutral); }
     const scene = Number(/scene (\d+)/.exec(text)[1]) - 1;
     calls.push({ url, scene, images: body.messages[0].content.length - 1 });
     const r = replies[scene] ?? '{"issues": []}';
@@ -72,23 +73,23 @@ describe('critiqueVideo', () => {
   it('samples each scene after its entrances and collects findings per scene', async () => {
     assert.deepEqual(sampleTimes({ start: 4, duration: 6 }), [7.3, 9.4]);
     const calls = [], log = [];
-    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, extract: fakeExtract(log),
+    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, inspect: null, extract: fakeExtract(log),
       fetchFn: visionFetch({ 1: '{"issues":[{"check":"overlap","severity":"fix","detail":"bullet covers headline"}]}' }, calls) });
     assert.deepEqual(log.map(l => l.prefix), ['scene-0', 'scene-1', 'scene-2']);
-    assert.deepEqual(calls.map(c => c.images ?? 'verify'), [2, 2, 'verify', 2]);
+    assert.deepEqual(calls.map(c => c.images ?? (c.neutral ? 'neutral' : 'verify')), [2, 2, 'verify', 'neutral', 2]);
     assert.deepEqual(res.findings, [{ scene: 1, issues: [{ check: 'overlap', severity: 'fix', detail: 'bullet covers headline', confirmed: true }] }]);
     assert.deepEqual(res.warnings, []);
   });
   it('stops at the first transport error with one warning (no N timeouts)', async () => {
     const calls = [];
-    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, extract: fakeExtract(), fetchFn: visionFetch({ 0: new Error('ECONNREFUSED') }, calls) });
+    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, inspect: null, extract: fakeExtract(), fetchFn: visionFetch({ 0: new Error('ECONNREFUSED') }, calls) });
     assert.equal(calls.length, 1);
     assert.equal(res.skipped, 3);
     assert.match(res.warnings[0], /frame check stopped: ECONNREFUSED/);
   });
   it('only checks the requested scenes, and is a no-op without a vision model', async () => {
     const log = [];
-    await critiqueVideo('v.mp4', plan, slots, { dir, vision, only: [2], extract: fakeExtract(log), fetchFn: visionFetch({}) });
+    await critiqueVideo('v.mp4', plan, slots, { dir, vision, inspect: null, only: [2], extract: fakeExtract(log), fetchFn: visionFetch({}) });
     assert.deepEqual(log.map(l => l.prefix), ['scene-2']);
     const none = await critiqueVideo('v.mp4', plan, slots, { dir, vision: null });
     assert.match(none.warnings[0], /no vision model/);
@@ -104,7 +105,7 @@ describe('confirming objective claims', () => {
   });
   it('re-asks clipped/overlap claims only, keeping the answer', async () => {
     const calls = [];
-    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, only: [1], extract: fakeExtract(), fetchFn: visionFetch({
+    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, inspect: null, only: [1], extract: fakeExtract(), fetchFn: visionFetch({
       1: '{"issues":[{"check":"clipped","severity":"fix","detail":"headline cut off"},{"check":"crowded","severity":"note","detail":"busy"}]}',
     }, calls, '{"confirmed": false}') });
     assert.deepEqual(calls.filter(c => c.verify).map(c => c.verify), ['headline cut off']);
@@ -174,5 +175,67 @@ describe('creative scenes: check, then fall back to the layout', () => {
     const broken = await run(async () => { throw new Error('vision down'); }, ['layout', 'llm', 'layout']);
     assert.match(broken.warnings[0], /frame check skipped: vision down/);
     assert.equal(broken.scenes[1].source, 'llm');
+  });
+});
+
+describe('critiquePrompt for 3D scenes', () => {
+  it('describes the 3D render and expects its labels, not the bullets', async () => {
+    const { critiquePrompt } = await import('../src/agents/explainer/critique.js');
+    const p = critiquePrompt({ type: 'narrated', headline: 'Under the *hood*', bullets: ['hidden'], visual: { kind: 'three', spec: { template: 'exploded-view', items: ['UI', 'API'] } } }, 2);
+    assert.match(p, /3D render \(a stack of 3D layers/);
+    assert.match(p, /"Under the hood", "UI", "API"/);
+    assert.ok(!p.includes('hidden'));
+  });
+});
+
+describe('neutral cross-check of objective claims', () => {
+  it('a claim the neutral question does not back is not confirmed', async () => {
+    const { corroborates, parseProblems } = await import('../src/agents/explainer/critique.js');
+    assert.equal(corroborates("Text \"Scre\" is clipped at the bottom", []), false, 'nothing reported');
+    assert.equal(corroborates("Number '3' in 'AI content' is clipped", ['Dashboard']), false, 'a different text');
+    assert.equal(corroborates('Text "Scre" is clipped at the bottom', ['Screens']), true, 'same text');
+    assert.equal(corroborates('bullet covers headline', ['Pricing']), true, 'claim names no text: any report backs it');
+    assert.deepEqual(parseProblems('```json\n{"problems": ["A", "", 3, "B"]}\n```'), ['A', 'B']);
+    assert.deepEqual(parseProblems('nope'), []);
+  });
+  it('critiqueVideo keeps an agreed yes/no claim unconfirmed when the neutral answer is empty', async () => {
+    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, inspect: null, only: [1], extract: fakeExtract(),
+      fetchFn: visionFetch({ 1: '{"issues":[{"check":"clipped","severity":"fix","detail":"headline \'Two\' cut off"}]}' }, [], '{"confirmed": true}', '{"problems": []}') });
+    assert.equal(res.findings[0].issues[0].confirmed, false);
+  });
+});
+
+describe('layout inspection decides objective checks', () => {
+  const issues = [
+    { code: 'canvas_overflow', severity: 'info', time: '5.2', selector: '#scene-1-w0', text: 'Ready' },
+    { code: 'canvas_overflow', severity: 'info', time: '5.2', selector: '#scene-1-w1', text: 'to' },
+    { code: 'text_occluded', severity: 'info', time: '11.5', selector: '#g-2 > div', text: '<b>Pricing</b>' },
+    { code: 'container_overflow', severity: 'info', time: '1.0', selector: '#bgx-0-0' },   // decorative, no text
+    { code: 'panel_out_of_canvas', severity: 'info', time: '1.0', selector: '#kb-0', text: '' },
+    { code: 'canvas_overflow', severity: 'info', time: '99', selector: '#x', text: 'nowhere' }, // no scene
+  ];
+  it('maps text issues to scenes; ignores decorative overflow', async () => {
+    const { layoutFindings } = await import('../src/agents/explainer/critique.js');
+    const m = layoutFindings(issues, slots);
+    assert.deepEqual([...m.keys()].sort(), [1, 2]);
+    assert.deepEqual(m.get(1), [{ check: 'clipped', severity: 'fix', detail: '"Ready to" runs off the edge of its area', confirmed: true, source: 'layout' }]);
+    assert.equal(m.get(2)[0].check, 'overlap');
+    assert.ok(!m.get(2)[0].detail.includes('<'), 'text is sanitised');
+  });
+  it('vision clipped claims are confirmed only where the layout measured a problem', async () => {
+    const asked = [];
+    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, extract: fakeExtract(), inspect: async (_d, times) => { asked.push(times); return issues; },
+      fetchFn: visionFetch({ 0: '{"issues":[{"check":"clipped","severity":"fix","detail":"title cut"},{"check":"crowded","severity":"note","detail":"busy"}]}', 1: '{"issues":[{"check":"clipped","severity":"fix","detail":"Ready cut"}]}' }) });
+    assert.equal(asked.length, 1, 'one inspection for the whole video');
+    const by = Object.fromEntries(res.findings.map(f => [f.scene, f.issues]));
+    assert.deepEqual(by[0].map(i => [i.check, i.confirmed]), [['clipped', false], ['crowded', undefined]], 'no layout problem in scene 1 → the vision claim is a note');
+    assert.deepEqual(by[1].map(i => [i.source, i.confirmed]), [['layout', true]], 'the measured finding replaces the vision claim');
+    assert.equal(by[2][0].source, 'layout', 'found by measurement even though the model saw nothing');
+  });
+  it('falls back to the vision double-check when inspection fails', async () => {
+    const res = await critiqueVideo('v.mp4', plan, slots, { dir, vision, extract: fakeExtract(), inspect: async () => { throw new Error('no chrome'); },
+      fetchFn: visionFetch({ 1: '{"issues":[{"check":"overlap","severity":"fix","detail":"bullet covers headline"}]}' }) });
+    assert.match(res.warnings[0], /layout check skipped: no chrome/);
+    assert.equal(res.findings[0].issues[0].confirmed, true);
   });
 });

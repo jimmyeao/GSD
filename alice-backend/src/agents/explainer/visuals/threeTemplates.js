@@ -139,7 +139,7 @@ const TEMPLATES = {
   });
   const H1 = n * 1.05;
   const target = new T.Vector3(1.3, 0, 0); // leave room on the right for labels
-  const dist = fit(3.4 + 3.6, H1 + 0.9, 1.0) * 0.8;
+  const dist = fit(3.4 + 3.6, H1 + 0.9, 1.0) * 0.9;
   const corners = [[1.7, 1.15], [1.7, -1.15], [-1.7, 1.15], [-1.7, -1.15]].map(([x, z]) => new T.Vector3(x, 0, z));
   const t0 = Math.max(0.2, (D.at[0] ?? 0.6) - 0.5);
   update = (t) => {
@@ -243,7 +243,7 @@ const TEMPLATES = {
   const glb = !!D.glb;
   // Frame the pedestal (y -1.26) up to the top of the content (y top); camera looks at the middle.
   let dist = 6, midY = -0.1;
-  const frame = (w, top) => { midY = (top - 1.26) / 2; dist = fit(Math.max(3.5, w), top + 1.26, 1.12); };
+  const frame = (w, top) => { midY = (top - 1.26) / 2; dist = fit(Math.max(3.5, w), top + 1.26, 1.22); };
   frame(3.4, 1.1);
   if (glb) {
     new T.GLTFLoader().load(D.glb, (g) => {

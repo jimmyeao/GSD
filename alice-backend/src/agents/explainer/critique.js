@@ -16,7 +16,7 @@
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../../config.js';
-import { extractFrames } from './hyperframesCli.js';
+import { extractFrames, inspectLayout } from './hyperframesCli.js';
 import { visualOf } from './visuals/index.js';
 
 export const CHECKS = {
@@ -65,13 +65,23 @@ function intendedText(scene) {
   const v = visualOf(scene);
   const parts = [scene.headline?.replace(/\*/g, '')];
   if (v.kind === 'diagram') parts.push(...(v.spec.nodes ?? []).map(n => n.label));
+  else if (v.kind === 'three') parts.push(...(v.spec.items ?? [])); // logo / product templates show only the headline
   else parts.push(...(scene.bullets ?? []));
   return parts.filter(Boolean).map(t => `"${t}"`).join(', ') || '(none)';
 }
 
+const THREE_LOOK = {
+  'orbit-reveal': 'floating panels in perspective, each with a label', 'exploded-view': 'a stack of 3D layers with a label beside each',
+  'logo-extrude': 'the logo as a 3D object', 'particles-to-logo': 'particles forming the logo', 'product-turntable': 'the product on a turntable',
+};
+
 export function critiquePrompt(scene, index, palette = {}) {
   const presenter = scene.type === 'presenter' ? ' The right side holds the on-camera presenter (or a grey placeholder for them) — that is expected.' : '';
-  return `These frames are from scene ${index + 1} of a 1920x1080 explainer video (shown smaller).${presenter} Captions in a band at the bottom are expected.
+  const v = visualOf(scene);
+  const three = v.kind === 'three'
+    ? ` The graphics are a 3D render (${THREE_LOOK[v.spec.template] ?? '3D objects'}) — the 3D objects, their perspective and lighting are intended; judge only the text on top of them.`
+    : '';
+  return `These frames are from scene ${index + 1} of a 1920x1080 explainer video (shown smaller).${presenter}${three} Captions in a band at the bottom are expected.
 Intended on-screen text: ${intendedText(scene)}
 Palette: background ${palette.bg ?? 'n/a'}, text ${palette.text ?? 'n/a'}, accent ${palette.accent ?? 'n/a'}.
 Check ONLY for these problems:
@@ -128,6 +138,71 @@ async function ask(vision, text, images, { fetchFn = fetch, timeoutMs, maxTokens
 export const verifyPrompt = (issue) => `Look very carefully at these video frames. A reviewer claimed: "${issue.detail}" (${CHECKS[issue.check]}).
 Is that claim clearly true in these frames? Only say true if you can point at the exact text or element. Reply with ONLY JSON: {"confirmed": true | false}`;
 
+/**
+ * Neutral cross-check for objective claims: asks what is cut off / covered
+ * WITHOUT mentioning the claim. A yes/no question that quotes the claim
+ * invites agreement — on 3D scenes it confirmed three claims of clipped text
+ * where nothing was clipped (2026-12-02).
+ */
+export const neutralPrompt = (scene) => `Check these video frames for on-screen text that is cut off by the edge of the frame or covered by another element so it cannot be read in full. The text meant to be on screen: ${intendedText(scene)}. Captions in a band at the bottom are expected and fine.
+Reply with ONLY JSON: {"problems": [each text that is cut off or covered, exactly as written above — [] if none]}`;
+
+/** Texts the neutral answer lists (≤ 8 strings), [] for anything unusable. */
+export function parseProblems(reply) {
+  try {
+    const j = JSON.parse(/\{[\s\S]*\}/.exec(String(reply ?? ''))?.[0] ?? '{}');
+    return (Array.isArray(j.problems) ? j.problems : []).filter(t => typeof t === 'string' && t.trim()).map(t => t.trim()).slice(0, 8);
+  } catch { return []; }
+}
+
+const norm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/**
+ * Does the neutral answer back the claim? It must report something; and if
+ * the claim quotes specific text, one reported text must be that text
+ * (either containing the other).
+ */
+export function corroborates(detail, problems) {
+  if (!problems.length) return false;
+  const quoted = [...String(detail ?? '').matchAll(/["'“‘]([^"'”’]{2,60})["'”’]/g)].map(m => norm(m[1])).filter(q => q.length >= 2);
+  if (!quoted.length) return true;
+  return problems.map(norm).some(p => p && quoted.some(q => p.includes(q) || q.includes(p)));
+}
+
+// Layout inspection codes that mean visible text is actually cut off or covered.
+const LAYOUT_TEXT_CODES = { canvas_overflow: 'clipped', text_box_overflow: 'clipped', text_occluded: 'overlap' };
+const LAYOUT_DETAIL = { clipped: 'runs off the edge of its area', overlap: 'is covered by another element' };
+
+/**
+ * `hyperframes inspect` issues → per-scene objective findings (confirmed by
+ * construction: it measures the DOM). Decorative layers (backgrounds, Ken
+ * Burns images) overflow by design and carry no text, so only text issues
+ * count. Scene from the selector (#scene-N-…, #g-N) or else the time.
+ * @returns {Map<number, object[]>}
+ */
+export function layoutFindings(issues, slots) {
+  const byScene = new Map();
+  for (const x of issues ?? []) {
+    const check = LAYOUT_TEXT_CODES[x.code];
+    const text = plainText(x.text ?? '', 60);
+    if (!check || !text) continue;
+    const m = /#(?:scene|g)-(\d+)\b/.exec(x.selector ?? '');
+    const t = Number(x.time);
+    const scene = m ? Number(m[1]) : slots.findIndex(s => t >= s.start && t < s.start + s.duration);
+    if (scene < 0 || !slots[scene]) continue;
+    const key = `${scene}:${check}`;
+    if (!byScene.has(key)) byScene.set(key, { scene, check, words: [] });
+    const g = byScene.get(key);
+    if (!g.words.includes(text)) g.words.push(text);
+  }
+  const out = new Map();
+  for (const { scene, check, words } of byScene.values()) {
+    const quote = words.slice(0, 8).join(' ');
+    if (!out.has(scene)) out.set(scene, []);
+    out.get(scene).push({ check, severity: 'fix', detail: `"${quote}${words.length > 8 ? '…' : ''}" ${LAYOUT_DETAIL[check]}`, confirmed: true, source: 'layout' });
+  }
+  return out;
+}
+
 /** Did the model confirm the claim? Anything but an explicit true is "no". */
 export function parseConfirmed(reply) {
   const m = /"?confirmed"?\s*:\s*(true|false)/i.exec(String(reply ?? ''));
@@ -135,15 +210,27 @@ export function parseConfirmed(reply) {
 }
 
 /**
- * Ask the vision model about one scene's frames; objective claims are
- * re-asked as a yes/no question and kept with `confirmed`. Throws on
- * transport errors.
+ * Ask the vision model about one scene's frames. Objective claims (clipped,
+ * overlap) are settled by `layout` (that scene's layoutFindings) when layout
+ * inspection ran; otherwise they are re-asked as a yes/no question and
+ * cross-checked with a neutral question (corroborates). Throws on transport errors.
  */
-export async function critiqueScene(frames, scene, index, { vision, palette, fetchFn = fetch, timeoutMs = 180_000 }) {
+export async function critiqueScene(frames, scene, index, { vision, palette, fetchFn = fetch, timeoutMs = 180_000, layout = null }) {
   const images = frames.map(f => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${readFileSync(f).toString('base64')}` } }));
   const issues = normalizeCritique(await ask(vision, critiquePrompt(scene, index, palette), images, { fetchFn, timeoutMs }));
+  if (layout) {
+    // Layout inspection measured this scene: it decides the objective checks.
+    // A vision claim it backs is replaced by its exact finding; one it doesn't is an unconfirmed note.
+    const measured = new Set(layout.map(i => i.check));
+    return [...layout, ...issues.filter(i => !measured.has(i.check)).map(i => (OBJECTIVE.includes(i.check) ? { ...i, confirmed: false } : i))];
+  }
+  let problems = null; // neutral answer, asked once per scene when needed
   for (const issue of issues) {
-    if (OBJECTIVE.includes(issue.check)) issue.confirmed = parseConfirmed(await ask(vision, verifyPrompt(issue), images, { fetchFn, timeoutMs, maxTokens: 40 }));
+    if (!OBJECTIVE.includes(issue.check)) continue;
+    issue.confirmed = parseConfirmed(await ask(vision, verifyPrompt(issue), images, { fetchFn, timeoutMs, maxTokens: 40 }));
+    if (!issue.confirmed) continue;
+    problems ??= parseProblems(await ask(vision, neutralPrompt(scene), images, { fetchFn, timeoutMs, maxTokens: 200 }));
+    issue.confirmed = corroborates(issue.detail, problems);
   }
   return issues;
 }
@@ -157,12 +244,22 @@ export async function critiqueScene(frames, scene, index, { vision, palette, fet
  *          fetchFn?: Function, extract?: Function, onProgress?: Function}} o
  * @returns {Promise<{findings: {scene: number, issues: object[]}[], warnings: string[], skipped: number}>}
  */
-export async function critiqueVideo(video, plan, slots, { dir, vision = visionClient(), palette = plan.palette, only, budgetMs = 240_000, fetchFn, extract = extractFrames, onProgress = () => {} }) {
+export async function critiqueVideo(video, plan, slots, { dir, vision = visionClient(), palette = plan.palette, only, budgetMs = 240_000, fetchFn, extract = extractFrames, inspect = inspectLayout, onProgress = () => {} }) {
   const findings = [], warnings = [];
   if (!vision) return { findings, warnings: ['frame check skipped: no vision model configured'], skipped: plan.scenes.length };
   const outDir = join(dir, '.work', 'critique');
   mkdirSync(outDir, { recursive: true });
   const indices = (only ?? plan.scenes.map((_, i) => i)).filter(i => slots[i]);
+  // Objective checks from the DOM at the same moments the frames are taken (null = not available → vision double-check).
+  let layout = null;
+  if (inspect) {
+    try {
+      onProgress('Measuring the layout…');
+      layout = layoutFindings(await inspect(dir, indices.flatMap(i => sampleTimes(slots[i]))), slots);
+    } catch (err) {
+      warnings.push(`layout check skipped: ${err.message.slice(0, 160)}`);
+    }
+  }
   const deadline = Date.now() + budgetMs;
   let skipped = 0;
   for (const [k, i] of indices.entries()) {
@@ -171,12 +268,14 @@ export async function critiqueVideo(video, plan, slots, { dir, vision = visionCl
     try {
       const frames = await extract(video, sampleTimes(slots[i]), outDir, `scene-${i}`);
       if (!frames.length) continue;
-      const issues = await critiqueScene(frames, plan.scenes[i], i, { vision, palette, fetchFn, timeoutMs: Math.max(10_000, Math.min(180_000, deadline - Date.now())) });
+      const issues = await critiqueScene(frames, plan.scenes[i], i, { vision, palette, fetchFn, timeoutMs: Math.max(10_000, Math.min(180_000, deadline - Date.now())), layout: layout && (layout.get(i) ?? []) });
       if (issues.length) findings.push({ scene: i, issues });
     } catch (err) {
       // Model down or unreachable: one warning, stop (don't time out N times).
       skipped = indices.length - k;
       warnings.push(`frame check stopped: ${err.message}`);
+      // The measured layout findings don't need the model — keep them.
+      for (const j of indices.slice(k)) if (layout?.get(j)?.length) findings.push({ scene: j, issues: layout.get(j) });
       break;
     }
   }

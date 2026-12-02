@@ -94,10 +94,15 @@ describe('prepare', () => {
     assert.deepEqual(cpu, { photo: 'assets/media-img1.png' });
     let runs = 0;
     const make3d = async (photo, work, name) => { runs++; assert.ok(photo.endsWith('media-img1.png')); writeFileSync(join(work, `${name}.glb`), 'GLB'); };
-    const gpu = await prepareThree({ dir, spec, images, phase: 'gpu' }, { make3d, hunyuan: async () => true });
+    const low = await prepareThree({ dir, spec, images, phase: 'gpu' }, { make3d, hunyuan: async () => true, memGb: () => 12 });
+    assert.deepEqual(low, { photo: 'assets/media-img1.png' }, 'not enough memory → photo card, no Hunyuan run');
+    const shot = await prepareThree({ dir, spec, images: [{ ...images[0], kind: 'screenshot' }], phase: 'gpu' }, { make3d, hunyuan: async () => true, memGb: () => 64 });
+    assert.deepEqual(shot, { photo: 'assets/media-img1.png' }, 'screenshots are never modelled');
+    assert.equal(runs, 0);
+    const gpu = await prepareThree({ dir, spec, images, phase: 'gpu' }, { make3d, hunyuan: async () => true, memGb: () => 64 });
     assert.match(gpu.glb, /^assets\/model-[0-9a-f]{12}\.glb$/);
     assert.ok(existsSync(join(dir, gpu.glb)));
-    await prepareThree({ dir, spec, images, phase: 'gpu' }, { make3d, hunyuan: async () => true });
+    await prepareThree({ dir, spec, images, phase: 'gpu' }, { make3d, hunyuan: async () => true, memGb: () => 64 });
     assert.equal(runs, 1, 'cached');
     assert.equal((await prepareThree({ dir, spec, images, phase: 'cpu' })).glb, gpu.glb, 'the animatic uses an existing model');
     assert.deepEqual(await prepareThree({ dir, spec: { ...spec, image: 'img9' }, images, phase: 'cpu' }).catch(e => e.message), 'image img9 is not attached to this video');

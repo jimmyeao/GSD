@@ -98,7 +98,8 @@ ${themes.fonts.map(f => `  - "${f.id}": ${f.display} + ${f.body} — ${f.mood}`)
 - Attached screenshots/photos/video clips are the real product, and showing it is the point of the video: every narrated scene about a feature that appears in one of them must show it — set "media" to its id and use layout "showcase" (shown large beside the headline and bullets). Use each id at most once, and use as many of them as fit. A "video clip" is real footage of someone using that screen; it plays on from its start into the footage that follows, so pick the clip where the scene's story begins, and prefer it over a still screenshot of the same screen. Write that scene's speech and bullets about what the media shows (name the specific panels/controls visible, in the order they appear). Use AI background images only for scenes with nothing to show.` : ''}${hasLogo ? '\n- A logo is attached; it is placed on the title and outro cards automatically.' : ''}
 - Headlines may wrap 1-3 key words in *asterisks* to highlight them.${visualHints ? `
 - visual — "${DEFAULT_VISUAL}" uses the layout above; for a scene that is better shown another way, pick one of:
-${visualHints}` : ''}
+${visualHints}
+  Most scenes stay "${DEFAULT_VISUAL}", but give 1-2 scenes of a video with 5+ scenes a different visual when one clearly fits what the scene says: a process, flow or cycle → "diagram"${visualKindIds.includes('three') ? '; layers of a system or "what\'s inside" → "three" exploded-view; 3-5 parallel benefits/features → "three" orbit-reveal; a brand moment when a logo is attached → "three" logo-extrude or particles-to-logo; a physical product shown in an attached photo → "three" product-turntable' : ''}. Never on scenes showing media; never more than 2 per video.` : ''}
 ${ANTI_SECOND_GUESS}`;
   return [
     { role: 'system', content: system },
@@ -167,7 +168,8 @@ export async function revisePlan(llm, plan, feedback, ctx, { completeFn = comple
       return revised;
     } catch (err) {
       lastErr = err;
-      messages.push({ role: 'assistant', content: reply || '(empty)' }, { role: 'user', content: `That was not a usable plan (${err.message}). Reply with ONLY the JSON object.` });
+      // The local model sometimes answers in its own "video script" shape — say exactly what's wanted.
+      messages.push({ role: 'assistant', content: reply || '(empty)' }, { role: 'user', content: `That was not a usable plan (${err.message}). Reply with ONLY the JSON object in the exact schema from my first message: top-level "title", "style", "palette", "music" and "scenes", where every scene has "type" ("title" | "narrated" | "presenter" | "outro"), "layout", "speech", "headline", "bullets" and the other scene fields. Not a script, storyboard table or any other format.` });
     }
   }
   throw new Error(`revision failed: ${lastErr.message}`);
@@ -312,6 +314,14 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
   // (else a second, empty outro gets appended after it).
   const last = plan.scenes.at(-1);
   if (last && last.layout === 'cta' && last.type !== 'outro' && last.type !== 'presenter') last.type = 'outro';
+  // A visual asked for on a bookend card ("open on the logo in 3D", "end on the
+  // logo forming before the call to action") goes to the neighbouring middle
+  // scene — bookend cards always keep their title/CTA layout.
+  plan.scenes.forEach((sc, k) => {
+    if ((sc.type !== 'title' && sc.type !== 'outro') || !sc.visual || sc.visual.kind === DEFAULT_VISUAL) return;
+    const n = plan.scenes[sc.type === 'title' ? k + 1 : k - 1];
+    if (n && (n.type === 'narrated' || n.type === 'presenter') && !n.media && (n.visual?.kind ?? DEFAULT_VISUAL) === DEFAULT_VISUAL) n.visual = sc.visual;
+  });
   plan.scenes.forEach((sc, k) => {
     if (sc.type !== 'title' && sc.type !== 'outro' && (sc.layout === 'cta' || sc.layout === 'title')) sc.layout = 'bullets';
     if (sc.type === 'outro') { sc.layout = 'cta'; sc.image_prompt = ''; sc.media = ''; }
@@ -364,7 +374,8 @@ export async function planExplainer(llm, opts, { completeFn = complete } = {}) {
       return await groundPlan(llm, plan, messages, reply, opts, completeFn);
     } catch (err) {
       lastErr = err;
-      messages.push({ role: 'assistant', content: reply || '(empty)' }, { role: 'user', content: `That was not a usable plan (${err.message}). Reply with ONLY the JSON object.` });
+      // The local model sometimes answers in its own "video script" shape — say exactly what's wanted.
+      messages.push({ role: 'assistant', content: reply || '(empty)' }, { role: 'user', content: `That was not a usable plan (${err.message}). Reply with ONLY the JSON object in the exact schema from my first message: top-level "title", "style", "palette", "music" and "scenes", where every scene has "type" ("title" | "narrated" | "presenter" | "outro"), "layout", "speech", "headline", "bullets" and the other scene fields. Not a script, storyboard table or any other format.` });
     }
   }
   throw new Error(`planner failed: ${lastErr.message}`);

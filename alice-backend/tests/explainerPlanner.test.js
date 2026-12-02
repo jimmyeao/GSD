@@ -139,3 +139,23 @@ describe('splitQuestions', async () => {
       ['Who is it for? [small businesses]', 'What matters most? [AI content]', 'Presenter or not?', 'Tone?']);
   });
 });
+
+describe('normalizePlan: visuals asked for on bookend cards', () => {
+  const v3 = { kind: 'three', spec: { template: 'particles-to-logo' } };
+  const scenes = (over = {}) => [
+    { type: 'title', speech: '', headline: 'T', ...over.title },
+    { type: 'narrated', speech: 'One.', headline: 'A', ...over.first },
+    { type: 'narrated', speech: 'Two.', headline: 'B', ...over.last },
+    { type: 'outro', speech: '', headline: 'Go', layout: 'cta', ...over.outro },
+  ];
+  const kinds = (p) => p.scenes.map(s => s.visual.kind);
+  it('moves them to the neighbouring middle scene', () => {
+    assert.deepEqual(kinds(normalizePlan({ title: 'T', scenes: scenes({ outro: { visual: v3 } }) }, opts)), ['layout', 'layout', 'three', 'layout']);
+    assert.deepEqual(kinds(normalizePlan({ title: 'T', scenes: scenes({ title: { visual: v3 } }) }, opts)), ['layout', 'three', 'layout', 'layout']);
+  });
+  it('never over a scene with its own visual or media', () => {
+    const diagram = { kind: 'diagram', spec: { nodes: ['a', 'b'] } };
+    const p = normalizePlan({ title: 'T', scenes: scenes({ outro: { visual: v3 }, last: { visual: diagram } }) }, opts);
+    assert.deepEqual(kinds(p), ['layout', 'layout', 'diagram', 'layout']);
+  });
+});

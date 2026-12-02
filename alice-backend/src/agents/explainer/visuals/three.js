@@ -19,6 +19,7 @@
  */
 
 import { existsSync, readFileSync, copyFileSync, mkdirSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -67,6 +68,20 @@ const inProject = (dir, rel) => {
   return p;
 };
 
+// Hunyuan3D-2.1 shares unified memory with the running LLM. Measured on this
+// box (2026-12-02): MemAvailable fell 42 → 10.4 GB during one run (~32 GB
+// peak, texture stage). Never start it without that plus headroom — the
+// product turns as a photo card instead.
+const MIN_FREE_GB = Number(process.env.HUNYUAN3D_MIN_FREE_GB) || 40;
+/** Available memory in GB (MemAvailable, which counts reclaimable cache; os.freemem() does not). */
+export function availableGb() {
+  try {
+    const kb = Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1]);
+    if (kb) return kb / 1048576;
+  } catch { /* not Linux */ }
+  return freemem() / 1073741824;
+}
+
 const hunyuanReady = async () => {
   const { CONDA_BIN, HUNYUAN3D_DIR } = await import('../../hunyuan3dWorker.js');
   return existsSync(CONDA_BIN) && existsSync(join(HUNYUAN3D_DIR, 'generate_3d_asset.py'));
@@ -77,7 +92,7 @@ const hunyuanReady = async () => {
  * @param {object} [deps]  injectable for tests: { trace, make3d, hunyuan }
  */
 export async function prepareThree({ dir, spec, images = [], phase, onProgress = () => {} }, deps = {}) {
-  const { trace = traceLogo, make3d, hunyuan = hunyuanReady } = deps;
+  const { trace = traceLogo, make3d, hunyuan = hunyuanReady, memGb = availableGb } = deps;
   if (LOGO.includes(spec.template)) {
     if (phase !== 'cpu') return null;
     const logo = images.find(i => i.kind === 'logo');
@@ -94,7 +109,14 @@ export async function prepareThree({ dir, spec, images = [], phase, onProgress =
     const have = existsSync(join(dir, glb));
     if (phase === 'cpu') return { photo: photo.file, ...(have ? { glb } : {}) };
     if (have) return { photo: photo.file, glb };
+    // Only a real photo makes a usable model (a screenshot or logo becomes a slab) — those stay a card.
+    if (photo.kind !== 'photo') return { photo: photo.file };
     if (!(await hunyuan())) { onProgress('⚠ Hunyuan3D is not installed — the product turns as a photo card'); return { photo: photo.file }; }
+    const free = memGb();
+    if (free < MIN_FREE_GB) {
+      onProgress(`⚠ only ${free.toFixed(0)} GB memory free (Hunyuan3D needs ${MIN_FREE_GB}) — the product turns as a photo card this time`);
+      return { photo: photo.file };
+    }
     onProgress('Making a 3D model of the product (Hunyuan3D-2.1, ~3 min)…');
     const work = join(dir, '.work', `model-${key}`);
     mkdirSync(work, { recursive: true });
