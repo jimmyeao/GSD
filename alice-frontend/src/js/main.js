@@ -2,6 +2,7 @@ import { AGENTS, MODEL_BADGE_CLASS } from './agents.js';
 import { SocketClient } from './socketClient.js';
 import { Chat } from './chat.js';
 import { CodeView } from './codeView.js';
+import { VideoStudio } from './videoStudio/videoStudio.js';
 import { renderApprovalCard, setResolvedState, setErrorState } from './approvalCard.js';
 import {
   startLogin, logout, getMe, getCachedUser,
@@ -17,6 +18,7 @@ import { isSupported as voiceSupported, createRecognition, speak, stopSpeaking, 
 let selectedAgent = AGENTS[0]; // RouterAgent default
 let client = null;
 let codeView = null;
+let videoStudio = null;
 let isStreaming = false;
 let _optimiseTimer = null;
 let attachedFiles = []; // [{ name, content, isImage, isAudio, refLabel }]
@@ -98,6 +100,8 @@ const assetsClose    = document.getElementById('assets-close');
 const codeViewContainer = document.getElementById('code-view-container');
 const chatModeBtn    = document.getElementById('chat-mode-btn');
 const codeModeBtn    = document.getElementById('code-mode-btn');
+const videoModeBtn   = document.getElementById('video-mode-btn');
+const videoViewContainer = document.getElementById('video-view-container');
 const micBtn         = document.getElementById('mic-btn');
 const speakToggle    = document.getElementById('speak-toggle');
 
@@ -1148,15 +1152,25 @@ exampleBanner.addEventListener('click', () => {
 // ------------------------------------------------------------------ View mode toggle
 function setViewMode(mode) {
   const isCode = mode === 'code';
+  const isVideo = mode === 'video';
+  const isChat = !isCode && !isVideo;
 
-  // Toggle visibility — fully hide main chat when in code mode
-  chatMessages.style.display = isCode ? 'none' : '';
-  document.getElementById('input-area').style.display = isCode ? 'none' : '';
+  // Toggle visibility — fully hide main chat in code / video mode
+  chatMessages.style.display = isChat ? '' : 'none';
+  document.getElementById('input-area').style.display = isChat ? '' : 'none';
   codeViewContainer.hidden = !isCode;
+  videoViewContainer.hidden = !isVideo;
 
   // Toggle button active states
-  chatModeBtn.classList.toggle('active', !isCode);
+  chatModeBtn.classList.toggle('active', isChat);
   codeModeBtn.classList.toggle('active', isCode);
+  videoModeBtn.classList.toggle('active', isVideo);
+
+  if (isVideo && !videoStudio) {
+    videoStudio = new VideoStudio(videoViewContainer, client);
+    videoStudio.init();
+  }
+  videoStudio?.setVisible(isVideo);
 
   // Lazy-init the code view on first switch
   if (isCode && !codeView) {
@@ -1171,6 +1185,7 @@ function setViewMode(mode) {
 
 chatModeBtn.addEventListener('click', () => setViewMode('chat'));
 codeModeBtn.addEventListener('click', () => setViewMode('code'));
+videoModeBtn.addEventListener('click', () => setViewMode('video'));
 
 // ------------------------------------------------------------------ Boot
 function boot() {

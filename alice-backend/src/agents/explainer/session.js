@@ -30,6 +30,7 @@ import { layoutTimeline } from './timeline.js';
 import { STYLES, STYLE_IDS } from './styles.js';
 import { reviewEffects, currentEffects } from './effectsReview.js';
 import { migratePlan } from './visuals/index.js';
+import { applyPlanEdit } from './planEdit.js';
 
 const APPROVE = /^\s*(approve[d]?|go( ahead)?|render( it)?|looks good|lgtm|yes[,.!]?\s*(render|go|do it|approve)?|ship it|perfect|do it|make it|ok(ay)?[,.!]?\s*(go|render)?)\s*[.!]*\s*$/i;
 const RENDER_EDITS = /\b(render|use|keep) (my |the )?(studio |manual )?edits\b|\brender (the )?studio( version)?\b|\brender (it )?as[- ]is\b/i;
@@ -318,6 +319,8 @@ function studioLine(projectId, ui) {
 async function showStoryboard(dir, state, ui, progress) {
   const anim = await makeAnimatic(dir, state.plan, state.ctx, { voice: state.opts.voice, portraitFile: state.portraitFile }, progress);
   state.stage = 'storyboard';
+  state.slots = anim.slots; // scene markers for the Studio page player
+  state.animaticStale = false;
   save(dir, state);
   const url = await ui.saveVideo(anim.file, `Storyboard: ${state.plan.title}`);
   ui.say(`${storyboardMarkdown(state.plan, anim.slots, state.ctx)}\n\n**Animatic** (draft: real voiceover and layouts${state.plan.presenter && !state.portraitFile ? '; presenter shown as a placeholder' : ''}; AI backgrounds not generated yet):\n\n<video controls width="640" src="${url}"></video>\n\nReply **approve** to render the full video, or tell me what to change.`);
@@ -329,4 +332,82 @@ async function showStoryboard(dir, state, ui, progress) {
     const md = critiqueMarkdown(crit.findings, crit.findings.length ? crit.warnings : []);
     if (md) ui.say(md);
   }
+}
+
+// ── Video Studio page (routes/video.js) ─────────────────────────────────
+// The page is another view over the same session: same state.json, same
+// lock, same storyboard/animatic code as the chat turns above.
+
+const checkConv = (convId) => {
+  if (!/^\d{1,12}$/.test(String(convId))) throw new Error('invalid conversation id');
+  return `conv-${convId}`;
+};
+
+/** Is a chat turn or page action running for this project? */
+export const isBusy = (convId) => locks.has(checkConv(convId));
+
+/** Read-only view of a project (null when the conversation has none). Never creates files. */
+export function readProject(convId) {
+  const id = checkConv(convId);
+  const dir = join(EXPLAINERS_DIR, id);
+  if (!existsSync(join(dir, 'state.json'))) return null;
+  const state = load(dir);
+  const has = (f) => existsSync(join(dir, f));
+  const o = state.opts ?? {};
+  return {
+    convId: Number(convId), projectId: id, stage: state.stage, busy: locks.has(id),
+    title: state.plan?.title ?? String(state.brief ?? '').slice(0, 80), brief: state.brief ?? '',
+    plan: state.plan ?? null, slots: state.slots ?? null, critique: state.critique ?? null,
+    animaticStale: !!state.animaticStale, handEdited: !!state.handEdited,
+    opts: { format: o.format, presenter: !!o.presenter, creative: !!o.creative, targetSeconds: o.targetSeconds, voice: o.voice ?? null },
+    files: { animatic: has('animatic.mp4'), final: has('out.mp4') },
+    updatedAt: statSync(join(dir, 'state.json')).mtimeMs,
+  };
+}
+
+async function withProjectLock(convId, fn) {
+  const id = checkConv(convId);
+  if (locks.has(id)) { const e = new Error('this video is busy with another step'); e.code = 'BUSY'; throw e; }
+  locks.add(id);
+  try {
+    const dir = join(EXPLAINERS_DIR, id);
+    const state = existsSync(join(dir, 'state.json')) ? load(dir) : null;
+    if (!state) { const e = new Error('no video project in this conversation'); e.code = 'NOT_FOUND'; throw e; }
+    return await fn(dir, state);
+  } finally {
+    locks.delete(id);
+  }
+}
+
+const wrongStage = (stage) => Object.assign(new Error(`the storyboard can only be edited before the full render (stage: ${stage})`), { code: 'STAGE' });
+
+/**
+ * Apply a storyboard edit (planEdit.applyPlanEdit). The animatic is marked
+ * stale; rebuildStoryboard() renders a fresh one.
+ * @throws PlanEditError (invalid patch) | Error with code BUSY / NOT_FOUND / STAGE
+ */
+export async function updateProjectPlan(convId, patch) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage !== 'storyboard') throw wrongStage(state.stage);
+    state.plan = applyPlanEdit(state.plan, patch);
+    state.animaticStale = true;
+    save(dir, state);
+    return readProjectUnlocked(convId);
+  });
+}
+
+/** Rebuild the draft animatic from the current plan (ui as for handleExplainerTurn). */
+export async function rebuildStoryboard(convId, ui) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage !== 'storyboard') throw wrongStage(state.stage);
+    assertRuntime();
+    projectDir(checkConv(convId)); // refresh gsap/fonts in the project
+    await showStoryboard(dir, state, ui, (m) => ui.progress(m));
+  });
+}
+
+// readProject() reports busy=true while the caller holds the lock; report the state after the edit instead.
+function readProjectUnlocked(convId) {
+  const view = readProject(convId);
+  return view && { ...view, busy: false };
 }

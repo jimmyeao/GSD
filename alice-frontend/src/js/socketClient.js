@@ -86,6 +86,15 @@ export class SocketClient {
       this._emit('containerOutput', data);
     });
 
+    // ── Video Studio (REST-started explainer steps, any open tab) ──────
+    this.socket.on('video:progress', (data) => {
+      this._emit('videoProgress', data);
+    });
+
+    this.socket.on('video:done', (data) => {
+      this._emit('videoDone', data);
+    });
+
     // ── Mail approval flow (MailAgent) ─────────────────────────────────
     this.socket.on('mail:approval_needed', (data) => {
       this._emit('mailApprovalNeeded', data);

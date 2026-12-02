@@ -1,0 +1,108 @@
+/* Video Studio (src/js/videoStudio/) — uses the app's CSS variables. */
+
+#video-view-container { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+#video-view-container[hidden] { display: none !important; }
+
+.video-studio { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 40px; position: relative; }
+.video-studio h2 { font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.video-studio h3 { font-size: 15px; margin: 20px 0 10px; color: var(--text-sec); font-weight: 600; }
+.video-studio h4 { font-size: 13px; margin: 16px 0 8px; color: var(--text-sec); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* controls */
+.vs-btn { background: var(--bg-card); color: var(--text-pri); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.vs-btn:hover:not(:disabled) { background: var(--bg-hover); }
+.vs-btn:disabled { opacity: 0.5; cursor: default; }
+.vs-primary { background: var(--accent-dim); border-color: var(--accent); }
+.vs-primary:hover:not(:disabled) { background: var(--accent); color: #0d0f14; }
+.vs-icon { background: none; border: 1px solid var(--border); color: var(--text-sec); border-radius: var(--radius-sm); width: 28px; height: 26px; cursor: pointer; }
+.vs-icon:hover:not(:disabled) { color: var(--text-pri); background: var(--bg-hover); }
+.vs-link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.vs-input { width: 100%; box-sizing: border-box; background: var(--bg-deep); color: var(--text-pri); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 9px; font: inherit; font-size: 13px; resize: vertical; }
+.vs-input:focus { outline: none; border-color: var(--accent); }
+.vs-input:disabled { opacity: 0.65; }
+.vs-narrow { width: 90px; }
+.vs-color { width: 44px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; padding: 2px; }
+.vs-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.vs-row label { display: flex; gap: 6px; align-items: center; color: var(--text-sec); font-size: 13px; }
+.vs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vs-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.vs-field-label { font-size: 12px; color: var(--text-sec); }
+.vs-hint { font-size: 11px; color: var(--text-muted); }
+.vs-over { color: var(--red); }
+.vs-muted { color: var(--text-muted); font-size: 13px; }
+.vs-status { font-size: 12px; color: var(--text-sec); }
+.vs-error { color: var(--red); padding: 12px 0; }
+.vs-warn { color: var(--amber); font-size: 12px; }
+.vs-banner { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.35); color: var(--amber); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; margin-bottom: 10px; }
+.vs-tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--bg-active); color: var(--text-sec); }
+.vs-toast { position: fixed; right: 24px; bottom: 24px; background: var(--bg-card); border: 1px solid var(--red); color: var(--text-pri); padding: 10px 14px; border-radius: var(--radius); z-index: 50; max-width: 420px; }
+
+/* list */
+.vs-new { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; max-width: 760px; }
+.vs-new h3 { margin-top: 0; }
+.vs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.vs-card { text-align: left; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; color: var(--text-pri); cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 8px; }
+.vs-card:hover { border-color: var(--accent); }
+.vs-card-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-card-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-sec); }
+.vs-card-when { font-size: 11px; color: var(--text-muted); }
+.vs-card-flag { font-size: 11px; color: var(--amber); }
+.vs-stage { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg-active); color: var(--text-sec); }
+.vs-stage-storyboard { color: var(--accent); }
+.vs-stage-rendering { color: var(--amber); }
+.vs-stage-done { color: #9ae6b4; }
+
+/* project */
+.vs-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.vs-top .spacer { flex: 1; }
+.vs-actions { display: flex; gap: 8px; }
+.vs-body { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(420px, 1.1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .vs-body { grid-template-columns: 1fr; } }
+.vs-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.vs-tab { background: none; border: 1px solid transparent; color: var(--text-sec); padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer; font: inherit; font-size: 13px; }
+.vs-tab.active { border-color: var(--border); background: var(--bg-card); color: var(--text-pri); }
+
+.vs-preview { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.vs-video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-sm); }
+.vs-video-empty { aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; color: var(--text-muted); background: var(--bg-deep); border-radius: var(--radius-sm); text-align: center; padding: 20px; }
+.vs-markers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.vs-marker { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-sec); border-radius: 999px; font-size: 11px; padding: 3px 9px; cursor: pointer; }
+.vs-marker:hover { color: var(--text-pri); border-color: var(--accent); }
+.vs-critique { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.vs-critique li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.vs-issue .vs-tag { background: rgba(229, 23, 63, 0.18); color: #ff8ca3; }
+.vs-note { opacity: 0.75; }
+.vs-revise { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.vs-revise .vs-btn { align-self: flex-start; }
+.vs-log-wrap { margin-top: 12px; }
+.vs-log-wrap summary { cursor: pointer; color: var(--text-sec); font-size: 13px; }
+.vs-log { max-height: 240px; overflow: auto; background: var(--bg-deep); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; color: var(--text-sec); }
+
+/* storyboard */
+.vs-scenes { display: flex; flex-direction: column; gap: 10px; }
+.vs-scene { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.vs-scene-title, .vs-scene-outro { border-style: dashed; }
+.vs-scene-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.vs-scene-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-dim); color: var(--text-pri); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.vs-scene-tools { margin-left: auto; display: flex; gap: 4px; }
+.vs-sticky { position: sticky; bottom: -40px; padding: 10px 0; background: linear-gradient(transparent, var(--bg-deep) 30%); display: flex; gap: 10px; align-items: center; }
+
+/* style picker */
+.vs-style-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 1400px) { .vs-style-cols { grid-template-columns: 1fr; } }
+.vs-style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.vs-style-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; display: flex; flex-direction: column; gap: 4px; color: var(--text-pri); cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
+.vs-style-card.active, .vs-palette.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.vs-swatch { display: inline-flex; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); min-width: 16px; height: 16px; flex: none; }
+.vs-swatch i { width: 16px; height: 16px; display: block; }
+.vs-palettes { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; margin-top: 6px; }
+.vs-palette { display: flex; gap: 8px; align-items: center; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 8px; color: var(--text-pri); cursor: pointer; font: inherit; font-size: 12px; text-align: left; }
+.vs-pv-wrap { min-height: 200px; }
+.vs-style-preview { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); padding: 22px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.vs-pv-head { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.vs-pv-row { display: flex; gap: 12px; align-items: center; }
+.vs-pv-card { padding: 10px 12px; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.vs-pv-num { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
+.vs-pv-body { font-size: 13px; }
+.vs-pv-btn { align-self: flex-start; padding: 8px 18px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+.vs-pv-fonts { font-size: 11px; margin-top: auto; }

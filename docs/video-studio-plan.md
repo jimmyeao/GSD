@@ -192,6 +192,30 @@ client); retry-then-fallback path.
 
 ## Phase 3 — Video Studio page (frontend + API)
 
+**Status: first slice built 2026-12-02 (uncommitted).**
+- Backend: `routes/video.js` (factory `createVideoRouter`, injectable for
+  tests) — projects list / get / create, PATCH plan, animatic, revise,
+  render, studio-link, media (allow-list), styles + live style preview.
+  Edits: `planEdit.applyPlanEdit` (planner limits; title/outro fixed);
+  session additions `readProject` / `updateProjectPlan` /
+  `rebuildStoryboard` / `isBusy` share the chat's lock. Actions run via
+  `services/explainerRunner.js` — the chat path (server.js) uses the same
+  runner, so every step's output lands in the conversation. Progress:
+  `video:progress` / `video:done` to the user's sockets
+  (`services/userEvents.js`, room `user:<id>`). `saveAsset` moved to
+  `services/assetStore.js`.
+- Frontend: header **Video** view — `videoStudio/{videoStudio,projectList,
+  storyboard,stylePicker,previewPlayer,api,dom}.js` + `css/videoStudio.css`.
+  Storyboard cards (script with word budget, headline, bullets, layout,
+  steps/stat/compare, AI background prompt, diagram editor), move/remove
+  middle scenes, style gallery + industry palette search + font pairing +
+  accent with a live preview, player with scene markers and frame-check
+  notes, revise box, rebuild animatic / render / open HyperFrames Studio,
+  live progress log. All text via textContent.
+- Not yet: the GPU-batching render queue (`services/videoQueue.js`),
+  per-scene asset regenerate + asset bin with versions, duplicate, uploads
+  from the page, critique fix/ignore actions, drag-and-drop reorder.
+
 The chat flow stays (it's how briefs and conversational revisions arrive);
 the page is a richer view over the same session state (`session.js`,
 `plan.json`, `assets.json`, `state.json`). Both write through the same

@@ -11,8 +11,11 @@ import { generateImage } from './agents/comfyClient.js';
 import { generateVideo, generateI2V, generateFL2V, generateRef2V, composeRef2VAPrompt, estimateDurationFromScript, looksLikeH3Script, looksLikeLTXScript, generateLTXVideo, generateLTXI2V, generateLTXFL2V, parseScriptChunks, generateChainedVideo } from './agents/videoClient.js';
 import { generateMusic, generateSfx } from './agents/musicClient.js';
 import { validateExplainerOptions, EXPLAINERS_DIR } from './agents/explainer/pipeline.js';
-import { handleExplainerTurn } from './agents/explainer/session.js';
-import { studioLink, startStudioProxy } from './agents/explainer/studio.js';
+import { runExplainerTurn } from './services/explainerRunner.js';
+import { saveAsset, assetUrl } from './services/assetStore.js';
+import { setIo, userRoom } from './services/userEvents.js';
+import videoRoutes from './routes/video.js';
+import { startStudioProxy } from './agents/explainer/studio.js';
 import { ensureComfyRunning, freeComfyMemory } from './comfyManager.js';
 import { routeByKeyword, routeWithLLM } from './router.js';
 import { buildPptx, parseSlideResponse } from './agents/slideBuilder.js';
@@ -108,6 +111,7 @@ app.use('/git', gitRoutes);
 app.use('/sandbox', sandboxRoutes);
 app.use('/preview', previewRoutes);
 app.use('/mail', mailRoutes);
+app.use('/video', videoRoutes);
 
 // ── Text-to-speech via Piper ──────────────────────────────────────
 app.post('/tts', express.json(), async (req, res) => {
@@ -210,8 +214,10 @@ app.get('/videos/:filename', (req, res) => {
 io.use(socketAuth);
 
 // ── Socket.IO connection handler ────────────────────────────────────
+setIo(io);
 io.on('connection', (socket) => {
   console.log(`[ws] connected: ${socket.id} (user: ${socket.user.username})`);
+  socket.join(userRoom(socket.user.id)); // Video Studio progress (services/userEvents.js)
   warmTts(); // preload the cloned voice so the first spoken reply isn't a cold start
 
   socket.on('message', async ({ agent: requestedAgent, content, history = [], conversationId, imageData, lastFrameData, videoMode, videoModel, imageModel, imageAspect, upscale4k, references, lyrics, musicSeconds, sfxSeconds, explainerOptions, explainerImages, chainImagesData }) => {
@@ -1257,22 +1263,6 @@ Rules for negative: always include anatomy issues (extra fingers, missing finger
 }
 
 /** Save a generated file as a per-user asset. Returns the asset URL. */
-function saveAsset(userId, convId, type, filename, buffer, title) {
-  const userDir = join(__dirname, '..', 'data', 'assets', String(userId));
-  mkdirSync(userDir, { recursive: true });
-  const filepath = join(userDir, filename);
-  writeFileSync(filepath, buffer);
-  const sizeBytes = buffer.length;
-  const result = stmts.insertAsset.run(userId, convId, type, filename, null, title, sizeBytes);
-  return result.lastInsertRowid;
-}
-
-function assetUrl(_socket, assetId) {
-  // Behind NGINX: browser calls /api/assets/... with the session cookie attached.
-  // Use a relative URL so the frontend's origin is always preserved.
-  return `/api/assets/${assetId}/file`;
-}
-
 async function handleImageAgent(socket, prompt, convId, agentId, imageModel, imageAspect, upscale4k) {
   let fullResponse = '';
   // Try ComfyUI first
@@ -1734,34 +1724,14 @@ async function handleExplainerAgent(socket, prompt, convId, explainerOptions, ex
     socket.emit('error', { message: `ExplainerAgent: ${error}` });
     return;
   }
-  let fullResponse = '';
-  const say = (text) => { socket.emit('token', { token: text }); fullResponse += text; };
   try {
-    await handleExplainerTurn({ convId, message: prompt, images: opts.images, opts }, {
-      say: (md) => say(`${md}\n`),
-      progress: (msg) => say(`> ${msg}\n`),
-      studioLink: (projectId) => studioLink(projectId, socket.user.id),
-      // Pre-session explainer runs saved their video as explainer_<8 hex of project uuid>.mp4
-      legacyProject: () => {
-        const row = stmts.listConversationAssets.all(convId).find(a => /^explainer_[0-9a-f]{8}\.mp4$/.test(a.filename));
-        if (!row) return null;
-        const prefix = row.filename.slice(10, 18);
-        return readdirSync(EXPLAINERS_DIR).find(d => d.startsWith(`${prefix}-`) && /^[0-9a-f-]{36}$/.test(d)) ?? null;
-      },
-      saveVideo: async (file, title) => {
-        const filename = `${title.startsWith('Storyboard') ? 'storyboard' : 'explainer'}_${convId}_${Date.now()}.mp4`;
-        const assetId = saveAsset(socket.user.id, convId, 'video', filename, readFileSync(file), title.slice(0, 80));
-        return assetUrl(socket, assetId);
-      },
+    // Output is saved to the conversation by the runner (also on failure).
+    await runExplainerTurn({ userId: socket.user.id, convId, message: prompt, images: opts.images, opts }, {
+      onText: (text) => socket.emit('token', { token: text }),
     });
-    if (convId) {
-      stmts.insertMessage.run(convId, 'assistant', 'ExplainerAgent', fullResponse);
-      stmts.touchConversation.run(convId);
-    }
     socket.emit('done', { agent: 'ExplainerAgent' });
   } catch (err) {
     console.error('[ExplainerAgent] error:', err);
-    if (convId && fullResponse) stmts.insertMessage.run(convId, 'assistant', 'ExplainerAgent', fullResponse);
     socket.emit('error', { message: `ExplainerAgent error: ${err.message}` });
   }
 }

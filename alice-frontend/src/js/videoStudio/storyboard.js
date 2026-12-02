@@ -1,0 +1,162 @@
+/**
+ * Storyboard editor: one card per scene (script, on-screen text, layout,
+ * visual kind incl. the diagram editor), reorder / drop middle scenes.
+ * Edits collect into one patch for PATCH /projects/:id/plan, which the
+ * backend validates with the planner's limits (planEdit.js).
+ */
+
+import { el, lines, fmtTime } from './dom.js';
+
+const LAYOUTS = { bullets: 'Bullets', steps: 'Steps', stat: 'Big number', compare: 'Before / after', statement: 'Statement', showcase: 'Screenshot' };
+const MAX_SPEECH_WORDS = 28;
+const words = (s) => String(s ?? '').split(/\s+/).filter(Boolean).length;
+
+/** "A -> B : label" lines ⇄ diagram edges (nodes are referenced by label). */
+const edgesToText = (spec) => (spec.edges ?? []).map(e => {
+  const label = (id) => spec.nodes.find(n => n.id === id)?.label ?? id;
+  return `${label(e.from)} -> ${label(e.to)}${e.label ? ` : ${e.label}` : ''}`;
+}).join('\n');
+const textToEdges = (text) => lines(text).map(l => {
+  const [pair, label] = l.split(/\s*:\s*/, 2);
+  const [from, to] = pair.split(/\s*->\s*/);
+  return to ? { from, to, ...(label ? { label } : {}) } : null;
+}).filter(Boolean);
+
+function field(label, input, hint) {
+  return el('label', { class: 'vs-field' }, el('span', { class: 'vs-field-label' }, label), input, hint ? el('span', { class: 'vs-hint' }, hint) : null);
+}
+
+/**
+ * @param {object} project  GET /projects/:id
+ * @param {{onSave: (patch) => Promise<void>}} handlers
+ */
+export function renderStoryboard(project, { onSave }) {
+  const plan = project.plan;
+  const editable = project.stage === 'storyboard' && !project.busy;
+  let order = plan.scenes.map((_, i) => i);
+  const edits = {}; // original scene index → field edits
+  const dirty = () => { saveBtn.disabled = !editable; status.textContent = editable ? 'Unsaved changes' : ''; };
+  const set = (i, key, value) => { (edits[i] ??= {})[key] = value; dirty(); };
+
+  const list = el('div', { class: 'vs-scenes' });
+  const status = el('span', { class: 'vs-status' });
+  const saveBtn = el('button', { class: 'vs-btn vs-primary', disabled: true }, 'Save storyboard');
+  saveBtn.addEventListener('click', async () => {
+    const patch = {};
+    if (Object.keys(edits).length) patch.scenes = edits;
+    if (order.some((v, k) => v !== k)) patch.order = order;
+    saveBtn.disabled = true;
+    status.textContent = 'Saving…';
+    try { await onSave(patch); } catch (err) { saveBtn.disabled = false; status.textContent = err.message; }
+  });
+
+  function sceneCard(i, pos) {
+    const s = plan.scenes[i];
+    const e = { ...s, ...(edits[i] ?? {}) };
+    const bookend = s.type === 'title' || s.type === 'outro';
+    const slot = project.slots?.[i];
+    const body = el('div', { class: 'vs-scene-body' });
+    const ro = !editable;
+
+    const speech = el('textarea', { class: 'vs-input', rows: 3, disabled: ro || bookend, value: e.speech ?? '' });
+    const count = el('span', { class: 'vs-hint' });
+    const countWords = () => { const n = words(speech.value); count.textContent = `${n}/${MAX_SPEECH_WORDS} words`; count.classList.toggle('vs-over', n > MAX_SPEECH_WORDS); };
+    speech.addEventListener('input', () => { countWords(); set(i, 'speech', speech.value); });
+    countWords();
+    if (!bookend) body.append(field('Voiceover', speech, count));
+
+    const headline = el('input', { class: 'vs-input', disabled: ro, value: e.headline ?? '' });
+    headline.addEventListener('input', () => set(i, 'headline', headline.value));
+    body.append(field('Headline', headline, 'wrap a word in *asterisks* to highlight it'));
+
+    const visualKind = e.visual?.kind ?? 'layout';
+    if (!bookend && !s.media) {
+      const kind = el('select', { class: 'vs-input', disabled: ro },
+        el('option', { value: 'layout', selected: visualKind === 'layout' }, 'Standard layout'),
+        el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'));
+      kind.addEventListener('change', () => {
+        set(i, 'visual', kind.value === 'diagram'
+          ? { kind: 'diagram', spec: { layout: 'flow', nodes: (e.steps?.length ? e.steps : e.bullets).slice(0, 4).map(label => ({ label })) } }
+          : { kind: 'layout', spec: {} });
+        rerender();
+      });
+      body.append(field('Graphics', kind));
+    }
+
+    if (visualKind === 'diagram') {
+      const spec = e.visual.spec ?? {};
+      const dl = el('select', { class: 'vs-input', disabled: ro }, ['flow', 'cycle', 'hub'].map(v => el('option', { value: v, selected: spec.layout === v }, v)));
+      const nodes = el('textarea', { class: 'vs-input', rows: 4, disabled: ro, value: (spec.nodes ?? []).map(n => n.label).join('\n') });
+      const edges = el('textarea', { class: 'vs-input', rows: 3, disabled: ro, value: edgesToText({ nodes: spec.nodes ?? [], edges: spec.edges ?? [] }) });
+      const update = () => set(i, 'visual', { kind: 'diagram', spec: { layout: dl.value, nodes: lines(nodes.value).map(label => ({ label })), edges: textToEdges(edges.value) } });
+      for (const x of [dl, nodes, edges]) x.addEventListener('input', update);
+      dl.addEventListener('change', update);
+      body.append(field('Diagram layout', dl, 'flow = left to right, cycle = a loop, hub = first box in the middle'),
+        field('Boxes (one per line, in speaking order)', nodes, '2-7 boxes, a few words each'),
+        field('Arrows', edges, 'one per line: Box A -> Box B : optional label (empty = connect in order)'));
+    } else if (!bookend) {
+      const layout = el('select', { class: 'vs-input', disabled: ro },
+        Object.entries(LAYOUTS).filter(([k]) => k !== 'showcase' || s.media).map(([k, v]) => el('option', { value: k, selected: e.layout === k }, v)));
+      layout.addEventListener('change', () => { set(i, 'layout', layout.value); rerender(); });
+      body.append(field('Layout', layout));
+      if (e.layout === 'steps') {
+        const steps = el('textarea', { class: 'vs-input', rows: 3, disabled: ro, value: (e.steps ?? []).join('\n') });
+        steps.addEventListener('input', () => set(i, 'steps', lines(steps.value)));
+        body.append(field('Steps (one per line)', steps, 'up to 4'));
+      } else if (e.layout === 'stat') {
+        const st = e.stat ?? {};
+        const to = el('input', { class: 'vs-input vs-narrow', type: 'number', disabled: ro, value: st.to ?? '' });
+        const suffix = el('input', { class: 'vs-input vs-narrow', disabled: ro, value: st.suffix ?? '' });
+        const label = el('input', { class: 'vs-input', disabled: ro, value: st.label ?? '' });
+        const upd = () => set(i, 'stat', to.value === '' ? null : { from: 0, to: Number(to.value), prefix: st.prefix ?? '', suffix: suffix.value, label: label.value });
+        for (const x of [to, suffix, label]) x.addEventListener('input', upd);
+        body.append(el('div', { class: 'vs-row' }, field('Number', to), field('Suffix', suffix)), field('Label', label, 'must come from the brief — never invented'));
+      } else if (e.layout === 'compare') {
+        const c = e.compare ?? {};
+        const lt = el('input', { class: 'vs-input', disabled: ro, value: c.left_title ?? 'Before' });
+        const l = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: (c.left ?? []).join('\n') });
+        const rt = el('input', { class: 'vs-input', disabled: ro, value: c.right_title ?? 'After' });
+        const r = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: (c.right ?? []).join('\n') });
+        const upd = () => set(i, 'compare', { left_title: lt.value, left: lines(l.value), right_title: rt.value, right: lines(r.value) });
+        for (const x of [lt, l, rt, r]) x.addEventListener('input', upd);
+        body.append(el('div', { class: 'vs-cols' }, el('div', {}, field('Left title', lt), field('Left points', l)), el('div', {}, field('Right title', rt), field('Right points', r))));
+      }
+    }
+    if (visualKind !== 'diagram' && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
+      const bullets = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: (e.bullets ?? []).join('\n') });
+      bullets.addEventListener('input', () => set(i, 'bullets', lines(bullets.value)));
+      body.append(field(bookend ? (s.type === 'outro' ? 'Button text / subline (one per line)' : 'Subtitle') : 'Bullets (one per line)', bullets, bookend ? null : 'up to 3, a few words each'));
+    }
+    if (s.type === 'narrated' && !s.media) {
+      const img = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: e.image_prompt ?? '' });
+      img.addEventListener('input', () => set(i, 'image_prompt', img.value));
+      body.append(field('AI background', img, 'generated in the full render'));
+    }
+
+    const middle = pos > 0 && pos < order.length - 1;
+    const move = (d) => { const j = pos + d; if (j < 1 || j > order.length - 2) return; [order[pos], order[j]] = [order[j], order[pos]]; dirty(); rerender(); };
+    const tools = el('div', { class: 'vs-scene-tools' },
+      middle && editable ? el('button', { class: 'vs-icon', title: 'Move up', onclick: () => move(-1), disabled: pos <= 1 }, '↑') : null,
+      middle && editable ? el('button', { class: 'vs-icon', title: 'Move down', onclick: () => move(1), disabled: pos >= order.length - 2 }, '↓') : null,
+      middle && editable ? el('button', { class: 'vs-icon', title: 'Remove scene', onclick: () => { order.splice(pos, 1); dirty(); rerender(); } }, '✕') : null);
+    return el('section', { class: `vs-scene vs-scene-${s.type}` },
+      el('header', { class: 'vs-scene-head' },
+        el('span', { class: 'vs-scene-num' }, String(pos + 1)),
+        el('span', { class: 'vs-tag' }, s.type),
+        slot ? el('span', { class: 'vs-muted' }, `${fmtTime(slot.start)} · ${slot.duration.toFixed(1)}s`) : null,
+        s.media ? el('span', { class: 'vs-tag' }, 'screenshot') : null,
+        e.visual?.rejected ? el('span', { class: 'vs-warn', title: e.visual.rejected }, 'visual fell back') : null,
+        tools),
+      body);
+  }
+
+  function rerender() {
+    list.replaceChildren(...order.map((i, pos) => sceneCard(i, pos)));
+  }
+  rerender();
+
+  return el('div', { class: 'vs-storyboard' },
+    editable ? null : el('div', { class: 'vs-banner' }, project.busy ? 'Working on this video — editing is paused.' : `The storyboard can be edited before the full render (this video is: ${project.stage}).`),
+    list,
+    el('div', { class: 'vs-sticky' }, saveBtn, status));
+}

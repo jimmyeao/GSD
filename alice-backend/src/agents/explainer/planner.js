@@ -18,7 +18,7 @@ import { availableVisualKinds, normalizeVisual, plannerHints, DEFAULT_VISUAL } f
 export const ALLOWED_FONTS = ['Inter', 'Montserrat', 'Poppins', 'Roboto', 'Outfit', 'Playfair Display'];
 export const SCENE_TYPES = ['title', 'presenter', 'narrated', 'outro'];
 const MAX_SCENES = 8;
-const MAX_SPEECH_WORDS = 28; // ~10s of speech — ID-LoRA/LTX drift past that
+export const MAX_SPEECH_WORDS = 28; // ~10s of speech — ID-LoRA/LTX drift past that
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const ANTI_SECOND_GUESS = 'Think briefly, draft once, and output that draft immediately as your final answer — do not reconsider, revise, or second-guess your draft once written.';
@@ -223,9 +223,9 @@ function normalizeCompare(c) {
 }
 
 // Emoji render as tiny inconsistent glyphs in the video — strip them from all planned text.
-const str = (v, max = 400) => (typeof v === 'string' ? v.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+export const str = (v, max = 400) => (typeof v === 'string' ? v.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
-function clampWords(s, max) {
+export function clampWords(s, max) {
   const words = s.split(' ').filter(Boolean);
   return words.length <= max ? s : `${words.slice(0, max).join(' ').replace(/[,;:]$/, '')}.`;
 }

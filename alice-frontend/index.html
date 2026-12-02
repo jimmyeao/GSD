@@ -26,6 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
 
   <link rel="stylesheet" href="src/css/styles.css" />
+  <link rel="stylesheet" href="src/css/videoStudio.css" />
 </head>
 <body>
 <div id="app">
@@ -211,6 +212,7 @@
     <div id="view-toggle" class="view-toggle">
       <button id="chat-mode-btn" class="view-btn active" title="Chat view">Chat</button>
       <button id="code-mode-btn" class="view-btn" title="Code view">Code</button>
+      <button id="video-mode-btn" class="view-btn" title="Video Studio">Video</button>
     </div>
 
     <div class="spacer"></div>
@@ -262,6 +264,7 @@
 
     <!-- Code view (hidden by default) -->
     <div id="code-view-container" hidden></div>
+    <div id="video-view-container" hidden></div>
 
     <!-- Chat messages -->
     <div id="chat-messages">
