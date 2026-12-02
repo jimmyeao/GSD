@@ -12,6 +12,7 @@ import { LAYOUTS } from './layouts.js';
 import { cleanLexicon } from './pronounce.js';
 import { findUnsupportedClaims, describeIssues, scrubClaims } from './grounding.js';
 import { STYLES, STYLE_IDS, DEFAULT_STYLE } from './styles.js';
+import { availableVisualKinds, normalizeVisual, plannerHints, DEFAULT_VISUAL } from './visuals/index.js';
 
 export const ALLOWED_FONTS = ['Inter', 'Montserrat', 'Poppins', 'Roboto', 'Outfit', 'Playfair Display'];
 export const SCENE_TYPES = ['title', 'presenter', 'narrated', 'outro'];
@@ -37,8 +38,11 @@ export function contextBlock({ brief, sourceText = '', images = [], answers = ''
   return parts.join('\n\n');
 }
 
-export function buildPlannerPrompt({ brief, format, presenter, maxPresenterScenes, targetSeconds, sourceText, images = [], answers, brand = null }) {
+export function buildPlannerPrompt({ brief, format, presenter, maxPresenterScenes, targetSeconds, sourceText, images = [], answers, brand = null, visualKinds = availableVisualKinds() }) {
   const shots = images.filter(i => i.kind !== 'logo');
+  // Only advertise visual kinds beyond the standard layouts when one is installed.
+  const visualHints = plannerHints(visualKinds);
+  const visualKindIds = visualKinds.filter(k => k !== DEFAULT_VISUAL);
   const hasLogo = images.some(i => i.kind === 'logo');
   const system = `You plan short ${format === 'promo' ? 'product promo' : 'explainer'} videos. Output ONLY a JSON object, no prose, no code fences.
 
@@ -64,7 +68,8 @@ Schema:
       "compare": { "left_title": string, "left": [string], "right_title": string, "right": [string] },  // layout "compare" only: before vs after
       "image_prompt": string,       // narrated scenes only: an atmospheric photo of a place, object or mood (e.g. "small warehouse office at dawn, parcels on shelves") — never screens, apps, dashboards, logos or text
       "visual_idea": string,        // one sentence: how the on-screen graphics should move/appear
-      "sfx": string                 // optional transition sound, e.g. "soft whoosh", or ""
+      "sfx": string${visualHints ? `,                // optional transition sound, e.g. "soft whoosh", or ""
+      "visual": { "kind": ${JSON.stringify([DEFAULT_VISUAL, ...visualKindIds]).replace(/,/g, ' | ')}, "spec": object }   // narrated/presenter scenes only — what fills the graphics area; default "${DEFAULT_VISUAL}"` : '                 // optional transition sound, e.g. "soft whoosh", or ""'}
     }
   ]
 }
@@ -81,7 +86,9 @@ ${STYLE_IDS.map(id => `  - "${id}": ${STYLES[id].description}`).join('\n')}
 - Stay factual: every number, price, feature, claim and call to action must come from the brief, the source material or the client's answers. Never invent statistics — only use the "stat" layout for a number that appears in them.
 - Spell product, company and feature names exactly as they appear in the brief/source material (same capitalisation) — in speech too. If the client says how a word is pronounced, keep its normal spelling everywhere and add it to "pronunciations" instead.${shots.length ? `
 - Attached screenshots/photos/video clips are the real product, and showing it is the point of the video: every narrated scene about a feature that appears in one of them must show it — set "media" to its id and use layout "showcase" (shown large beside the headline and bullets). Use each id at most once, and use as many of them as fit. A "video clip" is real footage of someone using that screen; it plays on from its start into the footage that follows, so pick the clip where the scene's story begins, and prefer it over a still screenshot of the same screen. Write that scene's speech and bullets about what the media shows (name the specific panels/controls visible, in the order they appear). Use AI background images only for scenes with nothing to show.` : ''}${hasLogo ? '\n- A logo is attached; it is placed on the title and outro cards automatically.' : ''}
-- Headlines may wrap 1-3 key words in *asterisks* to highlight them.
+- Headlines may wrap 1-3 key words in *asterisks* to highlight them.${visualHints ? `
+- visual — "${DEFAULT_VISUAL}" uses the layout above; for a scene that is better shown another way, pick one of:
+${visualHints}` : ''}
 ${ANTI_SECOND_GUESS}`;
   return [
     { role: 'system', content: system },
@@ -218,7 +225,7 @@ function clampWords(s, max) {
  * @param {object} raw
  * @param {{presenter: boolean, maxPresenterScenes: number}} opts
  */
-export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', sourceText = '', answers = '', images = [] }) {
+export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', sourceText = '', answers = '', images = [], visualKinds = availableVisualKinds() }) {
   const facts = [brief, sourceText, answers].join('\n');
   const mediaIds = new Set(images.filter(i => i.kind !== 'logo').map(i => i.id));
   const usedMedia = new Set();
@@ -271,6 +278,7 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
       image_prompt: type === 'narrated' ? (str(s.image_prompt, 400) || `${str(s.headline, 80)}, cinematic photo, soft light`) : '',
       visual_idea: str(s.visual_idea, 240),
       sfx: str(s.sfx, 80),
+      visual: normalizeVisual(s.visual, s, { available: visualKinds }),
     });
   }
 
@@ -294,11 +302,13 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
     if (sc.type !== 'title' && sc.type !== 'outro' && (sc.layout === 'cta' || sc.layout === 'title')) sc.layout = 'bullets';
     if (sc.type === 'outro') { sc.layout = 'cta'; sc.image_prompt = ''; sc.media = ''; }
     if (sc.type === 'title' && k === 0) { sc.layout = 'title'; sc.image_prompt = ''; sc.media = ''; }
+    // Bookend cards and scenes showing attached media keep the layout library.
+    if (sc.type === 'title' || sc.type === 'outro' || sc.media) sc.visual = { kind: DEFAULT_VISUAL, spec: {} };
   });
 
   if (!plan.scenes.some(s => s.speech)) throw new Error('plan has no spoken scenes');
-  if (plan.scenes[0].type !== 'title') plan.scenes.unshift({ type: 'title', layout: 'title', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline scales up and fades in', sfx: 'soft whoosh' });
-  if (plan.scenes.at(-1).type !== 'outro') plan.scenes.push({ type: 'outro', layout: 'cta', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline fades in', sfx: '' });
+  if (plan.scenes[0].type !== 'title') plan.scenes.unshift({ type: 'title', layout: 'title', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline scales up and fades in', sfx: 'soft whoosh', visual: { kind: DEFAULT_VISUAL, spec: {} } });
+  if (plan.scenes.at(-1).type !== 'outro') plan.scenes.push({ type: 'outro', layout: 'cta', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline fades in', sfx: '', visual: { kind: DEFAULT_VISUAL, spec: {} } });
   if (presenterCount > 0) plan.presenter = { description: presenterDesc, gender: presenterGender };
   return plan;
 }

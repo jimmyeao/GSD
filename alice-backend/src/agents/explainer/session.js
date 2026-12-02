@@ -27,6 +27,7 @@ import { checkProject } from './hyperframesCli.js';
 import { layoutTimeline } from './timeline.js';
 import { STYLES, STYLE_IDS } from './styles.js';
 import { reviewEffects, currentEffects } from './effectsReview.js';
+import { migratePlan } from './visuals/index.js';
 
 const APPROVE = /^\s*(approve[d]?|go( ahead)?|render( it)?|looks good|lgtm|yes[,.!]?\s*(render|go|do it|approve)?|ship it|perfect|do it|make it|ok(ay)?[,.!]?\s*(go|render)?)\s*[.!]*\s*$/i;
 const RENDER_EDITS = /\b(render|use|keep) (my |the )?(studio |manual )?edits\b|\brender (the )?studio( version)?\b|\brender (it )?as[- ]is\b/i;
@@ -41,7 +42,10 @@ export const isApproval = (text) => APPROVE.test(text);
 
 function load(dir) {
   const f = join(dir, 'state.json');
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  if (!existsSync(f)) return null;
+  const state = JSON.parse(readFileSync(f, 'utf8'));
+  if (state?.plan) migratePlan(state.plan);
+  return state;
 }
 function save(dir, state) {
   writeFileSync(join(dir, 'state.json'), JSON.stringify(state, null, 2));

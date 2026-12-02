@@ -15,6 +15,7 @@ import { complete } from '../llmClient.js';
 import { loadCatalog, curate, menuText } from './catalog.js';
 import { STYLES } from './styles.js';
 import { NATIVE } from './catalog.js';
+import { isLayoutScene } from './visuals/index.js';
 
 // Alternatives used when the review repeats a transition back to back.
 const ENERGETIC = new Set(['boldpop', 'neon', 'techgrid']);
@@ -24,7 +25,7 @@ const MAX_ITEMS = 2;
 
 /** Which scenes Qwen writes (creative mode, no screenshot/footage) vs templates. */
 export function sceneWriters(plan, creative) {
-  return plan.scenes.map(s => (creative && !s.media ? 'custom' : 'template'));
+  return plan.scenes.map(s => (creative && !s.media && isLayoutScene(s) ? 'custom' : 'template'));
 }
 
 export function buildReviewPrompt(plan, menu, { creative, feedback = '', previous = null }) {

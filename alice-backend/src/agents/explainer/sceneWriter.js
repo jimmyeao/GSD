@@ -19,7 +19,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { complete } from '../llmClient.js';
 import { ALLOWED_FONTS } from './planner.js';
-import { SAFE_AREAS, fallbackSceneHtml } from './timeline.js';
+import { SAFE_AREAS } from './timeline.js';
+import { buildSceneHtml, isLayoutScene } from './visuals/index.js';
 import { loadCatalog, itemSource } from './catalog.js';
 import { resolveStyle } from './styles.js';
 
@@ -260,8 +261,9 @@ export async function writeScenes(projectDir, plan, sceneInfo, { llm, check, slo
   }));
   const file = (s) => join(projectDir, 'compositions', `${s.compId}.html`);
   const fallback = (s) => {
-    const { duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile } = sceneInfo[s.index];
-    return fallbackSceneHtml(s.compId, s.scene, { style, palette, font, duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile });
+    const { duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile, visualAsset } = sceneInfo[s.index];
+    const canvas = SAFE_AREAS[s.scene.type] ?? SAFE_AREAS.narrated;
+    return buildSceneHtml(s.compId, s.scene, { style, palette, font, duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile, canvas, visualAsset });
   };
   const ask = async (s) => {
     try {
@@ -279,7 +281,8 @@ export async function writeScenes(projectDir, plan, sceneInfo, { llm, check, slo
 
   // Scenes showing an attached screenshot keep the showcase template: the
   // LLM never sees the image, so its version would drop the screenshot.
-  let pending = states.filter(s => !sceneInfo[s.index].mediaFile);
+  // Scenes with their own visual kind (diagram, 3D, …) are never rewritten.
+  let pending = states.filter(s => !sceneInfo[s.index].mediaFile && isLayoutScene(s.scene));
   for (let round = 0; round <= MAX_FIX_ROUNDS && pending.length; round++) {
     onProgress(round === 0 ? `Writing graphics for ${pending.length} scene(s)…` : `Fixing ${pending.length} scene(s) (round ${round})…`);
     await Promise.all(pending.map(ask));

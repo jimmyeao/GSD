@@ -1,0 +1,334 @@
+# Video Studio — plan
+
+Status: draft, 2026-12-01. Branch base: `feat/explainer-pipeline`.
+
+Goal: grow the explainer pipeline (`alice-backend/src/agents/explainer/`) from
+"chat agent + layout library" into a full idea → shape → motion → polish →
+export workflow, with a dedicated **Video Studio** page in the Alice frontend.
+
+Ground rules carried over from what already works:
+- Alice builds the timeline deterministically; the LLM chooses and fills,
+  code owns the rendering (free-form LLM HTML stays opt-in and gated).
+- LLM and GPU media phases are batched (comfyManager stops vLLM for ComfyUI).
+  Every new GPU renderer (Blender, Manim-with-GPU, Three.js capture) joins
+  that batching — it must never run while the LLM phase needs the GPU.
+- Everything renders locally. No cloud media providers.
+- Every new visual is a *scene visual kind* rendered inside the existing
+  HyperFrames composition (mounted at the scene's safe area), so captions,
+  presenter, transitions and Studio editing keep working unchanged.
+
+---
+
+## What we take from the list
+
+| Tool | Verdict | Where it lands |
+|---|---|---|
+| HyperFrames, GSAP, FFmpeg | already in use | unchanged core |
+| Rough.js | **adopt** | `sketch` style + hand-drawn primitives (Phase 1) |
+| Excalidraw | **adopt** (JSON → SVG export only) | `diagram` visual kind (Phase 1) |
+| ui-ux-pro-max | **adopt data** (licence check) | style presets in `styles.js` (Phase 2) |
+| Taste Skill / Impeccable | **adopt rules** | scene-writer prompt rules + frame critique (Phase 2) |
+| Three.js | **adopt** | `three` visual kind, Hunyuan3D GLBs (Phase 4) |
+| Blender (5.x ARM64) + Blender MCP ideas | **adopt, headless** | `blender` clip renderer (Phase 5) |
+| Manim CE | **adopt** | `manim` clip renderer (Phase 6) |
+| Magic UI | ideas only | hand-port 3–5 effects to GSAP into the catalogue (Phase 7) |
+| huashu-motion | ideas only | review its beat-synced launch structure (Phase 7) |
+| Remotion / Remotion Skills | **skip** | second React renderer duplicating HyperFrames; company licence required for orgs > 3 people |
+
+### Licence audit (done 2026-12-01, from each repo's GitHub licence)
+
+| Repo | Licence | OK to |
+|---|---|---|
+| rough-stuff/rough | MIT | vendor |
+| excalidraw/excalidraw | MIT | vendor (`@excalidraw/utils`) |
+| mrdoob/three.js | MIT | vendor |
+| ManimCommunity/manim | MIT | run as subprocess |
+| magicuidesign/magicui | MIT | port effects (keep notice) |
+| nextlevelbuilder/ui-ux-pro-max-skill | MIT | import palette/font data (keep notice) |
+| Leonxlnx/taste-skill | MIT | adapt rules (keep notice) |
+| pbakaus/impeccable | Apache-2.0 | adapt rules (keep NOTICE, state changes) |
+| alchaincyf/huashu-motion | MIT | ideas / adapt |
+| heygen-com/hyperframes | Apache-2.0 | already in use |
+| greensock/GSAP | GreenSock standard licence (no SPDX) | already in use |
+| ahujasid/blender-mcp | **GPL-3.0** | approach only — copy no code |
+| Blender | GPL | run as a separate process; output is ours |
+| remotion-dev/remotion | custom (company licence) | skip |
+| remotion-dev/skills | no licence file | skip |
+
+---
+
+## Phase 0 — groundwork (scene visual kinds)
+
+**Status: done 2026-12-01.** `src/agents/explainer/visuals/` (registry.js,
+layout.js, index.js) + wiring in planner, pipeline, sceneWriter,
+effectsReview and session; tests in `tests/explainerVisuals.test.js`.
+With only `layout` installed the planner prompt and composed output are
+byte-identical to before (checked against HEAD on a saved project).
+Bookend (title/outro) and attached-media scenes always stay `layout`.
+GPU-phase kinds run after ComfyUI frees memory; CPU-phase kinds also run
+for the animatic; a failing kind demotes its scene to `layout` with a warning.
+
+Today a scene's look is `layout` + optional `media` + optional creative HTML.
+Generalise to a `visual` block so new renderers slot in without touching the
+planner each time:
+
+```jsonc
+"visual": {
+  "kind": "layout" | "diagram" | "three" | "blender" | "manim" | "clip",
+  "spec": { ... }        // kind-specific, validated by that kind's module
+}
+```
+
+- `layout` = current behaviour (default; old plans migrate to it on load).
+- New module `agents/explainer/visuals/registry.js`: each kind exports
+  `{ id, phase: 'compose' | 'gpu' | 'cpu', validate(spec, scene), plannerHint,
+  build(scene, ctx) → { html, assets } }`. `pipeline.js` asks the registry
+  which kinds need a GPU batch and runs those inside the ComfyUI window.
+- Rendered clips (blender/manim) become content-hashed assets exactly like
+  presenter clips (`assets.js`), so revisions reuse them.
+- Planner prompt lists only kinds whose runtime is available
+  (`assertRuntime`-style probes per kind), so a missing Blender never breaks
+  planning.
+
+Tests: registry contract test; plan migration (old plan.json → `visual.kind:
+layout`) test; planner rejects unknown kinds / unavailable kinds.
+
+---
+
+## Phase 1 — hand-drawn look: Rough.js + Excalidraw
+
+**1a. `sketch` style** (`styles.js`): paper background, marker font from
+`ALLOWED_FONTS` (or bundle one via @font-face once verified HyperFrames
+resolves it), Rough.js-drawn cards, underlines, arrows, bullets.
+- Vendor `rough.min.js` next to GSAP (`hyperframesCli.js` copies it into the
+  project like `GSAP_JS`).
+- Rough.js uses a random seed per shape → fix `seed` per element so renders
+  are deterministic (and frames don't "boil" unless we want them to; optional
+  low-fps boil effect as a style flag).
+- Stroke-draw entrance: generate SVG paths, animate `stroke-dashoffset` with
+  GSAP on the scene timeline.
+- `layouts.js`: each existing layout gets sketch primitives via the style's
+  `card`/`marker`/`bullet` tokens rather than new layouts.
+
+**1b. `diagram` visual kind** (Excalidraw):
+- LLM writes a *small* diagram spec (nodes, edges, groups, labels — our own
+  schema, not raw Excalidraw JSON, which is too verbose for the local model).
+- Code converts spec → Excalidraw elements → SVG via `@excalidraw/utils`
+  `exportToSvg`, run in the headless Chromium we already have (Node 22 env).
+- Elements are revealed in narration order (reuse `revealTimes` +
+  whisper word timing) with stroke-draw.
+- Good fits: "how it works" steps, architecture, before/after, flows.
+
+Tests: deterministic SVG for a fixed seed; diagram spec validation (max
+nodes, label lengths, no dangling edges); layout lint passes for sketch
+style across all 8 layouts; one golden-frame snapshot per layout.
+
+---
+
+## Phase 2 — taste and critique
+
+**2a. Style presets** from ui-ux-pro-max: import palettes + font pairings
+into a data file `config/video-styles.json`, mapped onto the existing
+`STYLES` token shape (colors, font, motion, card, caption, transition).
+Filter to fonts HyperFrames can resolve. Planner picks a preset by brief
+tone/industry; the Studio page exposes the picker.
+
+**2b. Design rules** (Taste Skill): distil to ~20 concrete, checkable rules
+(hierarchy, max words per line, contrast, spacing, one focal point, motion
+restraint). Inject into `sceneWriter.js` prompts for creative scenes, and
+encode the checkable ones as code lint in `layoutFits` / scene checks.
+
+**2c. Frame critique pass** (Impeccable approach): after the animatic
+(and again pre-final-render), sample 2–3 frames per scene, send them to
+alice-vision with a checklist prompt (overlaps, clipped text, low contrast,
+frozen element, empty frame, off-brand colour). Output per-scene findings:
+- severity `fix` → automatic one-shot retry (layout fallback for creative
+  scenes, as today);
+- severity `note` → shown in the storyboard / Studio page critique panel.
+
+Tests: rule lint unit tests; critique response normaliser (mocked vision
+client); retry-then-fallback path.
+
+---
+
+## Phase 3 — Video Studio page (frontend + API)
+
+The chat flow stays (it's how briefs and conversational revisions arrive);
+the page is a richer view over the same session state (`session.js`,
+`plan.json`, `assets.json`, `state.json`). Both write through the same
+backend functions, so they can't disagree.
+
+### Backend: `routes/video.js` (new, mounted at `/api/video`)
+All routes JWT-authed, project ownership checked (same rule as `studioLink`),
+ids validated against `EXPLAINERS_DIR` with path sanitisation.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects` | list user's projects (title, state, duration, thumb, updated) |
+| POST | `/projects` | new project from brief + options + attachments (same validator as chat) |
+| GET | `/projects/:id` | plan + assets + state + critique |
+| PATCH | `/projects/:id/plan` | edit storyboard fields (validated by planner normaliser) |
+| POST | `/projects/:id/scenes/:n/regenerate` | regenerate one asset (bg / presenter line / visual / voice line) |
+| POST | `/projects/:id/revise` | free-text revision → `revisePlan` |
+| POST | `/projects/:id/animatic` | build draft animatic |
+| POST | `/projects/:id/render` | full render (queued) |
+| POST | `/projects/:id/duplicate` | copy project for variants |
+| GET | `/projects/:id/studio-link` | single-use HyperFrames Studio link |
+| GET | `/projects/:id/media/:file` | stream animatic/final/asset files |
+| GET | `/queue` | GPU/LLM phase queue status |
+
+Progress streams over the existing Socket.IO connection
+(`video:progress` events keyed by project id) — no new transport.
+
+### Render queue
+One process-wide queue (`services/videoQueue.js`) owning the
+LLM-window / GPU-window alternation: jobs declare their phases, the queue
+batches GPU phases across jobs so vLLM is stopped/started once per batch,
+not per job. Replaces ad-hoc sequencing in `runExplainerJob`; reuses
+`comfyManager`'s single-flight launch and watchdog.
+
+### Frontend: `alice-frontend/src/js/videoStudio/`
+Same pattern as `codeView.js` (a view toggled from the main header), split
+into files < 500 lines:
+- `videoStudio.js` — view shell, routing between project list and editor
+- `projectList.js` — grid of projects, new / duplicate / delete
+- `storyboard.js` — scene cards: script (with pronunciation hints), layout
+  or visual kind, style overrides, transition/effects picks, media slot;
+  drag to reorder; per-scene regenerate
+- `assetBin.js` — per-scene generated media with versions (content-hash
+  history), pick previous version, upload replacement
+- `stylePicker.js` — preset gallery with live swatch/font preview, sketch
+  toggle, brand accent + logo
+- `previewPlayer.js` — animatic/final player with scene markers and
+  timestamped critique notes
+- `renderPanel.js` — queue position, phase progress, ETA, cancel
+- `critiquePanel.js` — Phase 2c findings, "fix" / "ignore" actions
+
+Tests: route tests (auth, ownership, traversal attempts, validation) with
+mocked pipeline; queue batching tests; frontend smoke via the run skill.
+
+---
+
+## Phase 4 — Three.js 3D scenes
+
+`three` visual kind. Templates, not free-form: `product-turntable`,
+`logo-extrude`, `orbit-reveal`, `exploded-view`, `particles-to-logo`.
+- Models: Hunyuan3D GLBs (`hunyuan3dWorker.js`) from an attached product
+  photo, or extruded SVG logo.
+- **Determinism**: no `requestAnimationFrame` clock. Expose a paused GSAP
+  timeline that drives camera/object props and call `renderer.render()` from
+  the timeline's `onUpdate`, so HyperFrames' frame seeking produces exact
+  frames.
+- Headless Chromium WebGL works with our GPU beginframe capture — verify
+  with a 10 s turntable at 1080p before building templates.
+- Hunyuan3D runs in the GPU batch; Three.js render is just part of the
+  normal HyperFrames render.
+
+Tests: template spec validation; a seek-determinism test (render frame N
+twice → identical hash).
+
+---
+
+## Phase 5 — Blender clip renderer
+
+**Status (benchmarked 2026-12-01): GO.** No official Linux ARM64 build exists,
+so Blender 5.3.0 is self-built headless at `~/opt/blender-5.3` (CUDA sm_121 +
+OptiX 9.0). GB10 reports itself as an *integrated* GPU, which makes Cycles
+keep its hot buffers in host-mapped memory and run ~25x slow; a local patch
+adds `CYCLES_CUDA_NO_INTEGRATED=1` to disable that path — the runner must
+always set it. 5 s 1080p turntable at 64 spp, 120 frames:
+
+| Mode | per frame | 5 s clip |
+|---|---|---|
+| EEVEE (GPU) | 0.84 s | 1m41s |
+| Cycles OptiX | 3.41 s | 6m49s |
+| Cycles CUDA | 6.21 s | 12m25s |
+| Cycles CPU (5.3) | 19 s | ~38 min |
+
+EEVEE meets the < 3 min target and is the default; Cycles OptiX is the
+"hero shot" option (lower samples + OptiX denoise to get it under target).
+EEVEE templates must enable raytracing / probes or metal and glass render dark.
+
+**Design — headless, templated, not interactive MCP.** Blender MCP exists to
+let a chat agent poke a running Blender UI; Alice needs repeatable batch
+renders. So:
+- `agents/explainer/visuals/blender.js` runs
+  `blender -b --factory-startup -P templates/<name>.py -- <spec.json> <outdir>`
+  as a subprocess (timeout, own process group, killed on cancel).
+- Templates in `alice-backend/blender/templates/`: `product-hero`
+  (GLB on a studio sweep, three-point light, slow dolly), `logo-3d`
+  (SVG → extruded curve, material from brand accent), `isometric-scene`
+  (assembled from Hunyuan3D assets — reuse `crowdClient` style placement),
+  `text-3d` (headline in 3D space).
+- LLM fills a small spec (template, model ref, colours, camera move, mood);
+  code validates. Optional later: LLM-authored bpy for "creative" mode,
+  run in a sandbox container with no network, same gate-and-fallback rule
+  as creative HTML.
+- Output: PNG sequence → FFmpeg → alpha-capable clip (ProRes 4444 or WebM
+  VP9 alpha) → content-hashed asset → mounted as a `clip` in the scene.
+- Scheduling: GPU batch phase; also eligible for the laptop worker
+  (`comfyWorkers.js` pattern) if Blender is installed there.
+- Memory: Blender + ComfyUI in the same batch window must fit unified memory;
+  run Blender jobs after ComfyUI is freed (`freeComfyMemory`).
+
+Tests: spec validation; subprocess runner with mocked `execFile`
+(timeout, cancel, non-zero exit → fallback to layout); template smoke render
+behind an env flag (not in default `npm test`).
+
+---
+
+## Phase 6 — Manim clips
+
+`manim` visual kind for data/maths scenes: animated charts (bar race, line
+build, counter with axis), equation build, graph/network.
+- Manim CE in its own venv (`MANIM_VENV`), run as subprocess like Blender.
+- Templated scenes fed by a spec; numbers must pass `groundedStat`-style
+  checks (only figures from the brief/source).
+- Transparent output (`-t`) so it composites over the style background;
+  palette/font pulled from the active style.
+
+Tests: spec + grounding validation; runner tests with mocked subprocess.
+
+---
+
+## Phase 7 — catalogue polish (opportunistic)
+
+- Port 3–5 Magic UI-style effects (number ticker, shimmer border, animated
+  beam, marquee, word rotate) to plain HTML + GSAP into the HyperFrames
+  catalogue (`data/hyperframes-catalog-src/`) so `effectsReview.js` can pick
+  them.
+- huashu-motion: review its beat-synced launch-video structure; if useful,
+  add a `launch` format where scene cuts snap to music beats (ACE-Step
+  output → beat detection → `layoutTimeline` cut snapping).
+
+---
+
+## Order and rough effort
+
+| Phase | Depends on | Effort |
+|---|---|---|
+| 0 groundwork + licence audit | — | 2–3 days |
+| 1 sketch style + diagrams | 0 | 4–5 days |
+| 2 presets, rules, critique | 0 | 4–5 days |
+| 3 Video Studio page + API + queue | 0 (best after 1–2) | 8–12 days |
+| 4 Three.js | 0, 3 for UI | 4–6 days |
+| 5 Blender | 0, 5.0 go/no-go | 5–8 days |
+| 6 Manim | 0 | 3–4 days |
+| 7 catalogue polish | 2 | 2–4 days |
+
+1 and 2 can run in parallel; 4–6 are independent of each other.
+
+## Risks
+
+- **Local LLM capacity**: specs must stay small and schema-validated; never
+  ask the model for raw Excalidraw JSON or full bpy scripts by default.
+- **GPU contention**: more GPU renderers = longer LLM-down windows. The
+  queue (Phase 3) batches them; show the user an honest ETA.
+- **Blender on Spark**: official ARM64 GPU build may not be ready; Phase 5
+  is gated on the 5.0 benchmark, and EEVEE/CPU fallback or the laptop
+  worker are the backups.
+- **Determinism**: Rough.js seeds, Three.js clock, Manim/Blender seeds all
+  pinned so re-renders and content hashes are stable.
+- **Fonts**: new presets must use fonts HyperFrames resolves offline.
+- **Security**: new routes need ownership + path checks; any
+  LLM-authored code (creative HTML, optional bpy) runs gated and sandboxed.
