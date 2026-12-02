@@ -53,6 +53,11 @@ describe('critique response normaliser', () => {
     assert.deepEqual(out.map(i => i.check), ['overlap', 'contrast', 'empty', 'crowded']);
     assert.ok(out.every(i => i.severity === 'note'));
   });
+  it('strips markup from model text before it reaches chat markdown', () => {
+    const [i] = normalizeCritique(JSON.stringify({ issues: [{ check: 'clipped', detail: 'Headline <img src=x onerror=alert(1)> cut [click](javascript:alert(1)) `x` **bold**' }] }));
+    assert.doesNotMatch(i.detail, /[<>()[\]`*]/);
+    assert.match(i.detail, /^Headline cut click javascript:alert 1 x bold$/);
+  });
   it('garbage is no findings, not an error', () => {
     for (const r of ['', 'Looks great!', '{"issues": "none"}', null, '{broken']) assert.deepEqual(normalizeCritique(r), []);
   });

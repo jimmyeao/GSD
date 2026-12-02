@@ -81,6 +81,15 @@ Use severity "fix" only for something every viewer would notice (text unreadable
 Reply with ONLY JSON: {"issues": [{"check": one of ${JSON.stringify(Object.keys(CHECKS))}, "severity": "fix" | "note", "detail": "what and where, under 20 words"}]}`;
 }
 
+/**
+ * Model text → plain text safe to drop into chat markdown (rendered as HTML
+ * by the frontend): no tags, markdown/link syntax or control characters.
+ */
+export function plainText(v, max = 160) {
+  return String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/[<>&`*_~#|\\[\]()!{}]/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
 /** Untrusted model reply → clean issue list (unknown checks dropped, ≤ MAX_ISSUES, one per check). */
 export function normalizeCritique(reply) {
   const text = String(reply ?? '').replace(/```(?:json)?/gi, '');
@@ -99,7 +108,7 @@ export function normalizeCritique(reply) {
     const check = Object.keys(CHECKS).find(k => name === k || name.includes(k) || (k === 'clipped' && /cut off|clip/.test(name)) || (k === 'overlap' && /overlap|cover/.test(name)));
     if (!check || out.some(i => i.check === check)) continue;
     const severity = SEVERITIES.includes(raw?.severity) ? raw.severity : 'note';
-    out.push({ check, severity, detail: String(raw?.detail ?? raw?.problem ?? CHECKS[check]).replace(/\s+/g, ' ').trim().slice(0, 160) });
+    out.push({ check, severity, detail: plainText(raw?.detail ?? raw?.problem ?? CHECKS[check]) || CHECKS[check] });
     if (out.length >= MAX_ISSUES) break;
   }
   return out;
