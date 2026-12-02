@@ -24,6 +24,7 @@
     "jsonwebtoken": "^9.0.3",
     "linkedom": "^0.18.14",
     "pptxgenjs": "^4.0.1",
+    "roughjs": "^4.6.6",
     "simple-git": "^3.36.0",
     "socket.io": "^4.7.5",
     "socket.io-client": "^4.8.3"

@@ -6,7 +6,10 @@
 
 import { registerVisual, visualKind } from './registry.js';
 import { layoutKind } from './layout.js';
+import { diagramKind } from './diagram.js';
 
-if (!visualKind(layoutKind.id)) registerVisual(layoutKind);
+for (const kind of [layoutKind, diagramKind]) {
+  if (!visualKind(kind.id)) registerVisual(kind);
+}
 
 export * from './registry.js';

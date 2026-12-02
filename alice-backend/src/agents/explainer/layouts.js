@@ -17,7 +17,7 @@
 
 import { showcase } from './showcase.js';
 import { resolveFx, applySceneFx } from './effects.js';
-import { resolveStyle, entrance, headCss, marker, bulletCss, cardCss } from './styles.js';
+import { resolveStyle, entrance, headCss, marker, bulletCss, cardCss, cardSketch, cardSketchTween, fontFaceCss } from './styles.js';
 
 export const LAYOUTS = ['bullets', 'stat', 'steps', 'compare', 'statement', 'showcase', 'title', 'cta'];
 
@@ -52,13 +52,17 @@ export function shell(compId, canvas, css, body, script, st) {
   const glow = st.marker === 'glow' ? ` text-shadow: 0 0 22px ${st.palette.accent}88;` : '';
   // Bold Pop sits text on accent colour blocks, where accent-coloured words
   // vanish — so its highlights are a marker band (onAccent text on accent).
+  // Sketch: a highlighter stroke behind the words instead of coloured text.
   const accentCss = st.marker === 'block'
     ? `.accent { color: ${st.palette.onAccent}; background: ${st.palette.accent}; padding: 0 0.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`
-    : `.accent { color: ${st.palette.accent};${glow} }`;
+    : st.highlight === 'marker'
+      ? `.accent { background: linear-gradient(176deg, transparent 52%, ${st.palette.accent}5c 54%, ${st.palette.accent}5c 90%, transparent 92%); padding: 0 0.1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`
+      : `.accent { color: ${st.palette.accent};${glow} }`;
   return `<!doctype html>
 <html><head><meta charset="UTF-8" /></head>
 <body><template>
 <style>
+${fontFaceCss(st)}
   #root { position: absolute; inset: 0; font-family: "${st.font.body}", sans-serif; color: ${st.palette.text}; }
   ${accentCss}
 ${css}
@@ -126,7 +130,7 @@ function steps(id, s, ctx) {
   const items = (s.steps?.length ? s.steps : s.bullets).slice(0, 4);
   const narrow = ctx.canvas.width < 1000;
   const times = revealTimes(items, ctx.words, { firstAt: 0.8, gap: st.motion.stagger * 0.85, latest: ctx.duration - 0.8 });
-  const numRadius = st.card.radius === 0 ? '0' : '50%';
+  const numRadius = st.card.rough ? '52% 46% 55% 44% / 48% 55% 45% 52%' : st.card.radius === 0 ? '0' : '50%';
   const css = `
   #${id}-box { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
   #${id}-h { margin: 0 0 48px; ${headCss(st, narrow ? 60 : 76)} }
@@ -135,8 +139,8 @@ function steps(id, s, ctx) {
   .${id}-num { width: 64px; height: 64px; border-radius: ${numRadius}; background: ${st.palette.accent}; color: ${st.palette.onAccent}; font-size: 34px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; font-family: "${st.font.display}", sans-serif; }
   .${id}-t { font-size: ${narrow ? 34 : 40}px; font-weight: 600; line-height: 1.2; }`;
   const body = `<div id="${id}-box"><h1 id="${id}-h">${esc(s.headline)}</h1><div id="${id}-row">
-  ${items.map((t, i) => `<div id="${id}-c${i}" class="${id}-card"><div class="${id}-num">${i + 1}</div><div class="${id}-t">${esc(t)}</div></div>`).join('\n  ')}</div></div>`;
-  const script = [entrance(st, `#${id}-h`, 0.15, { distance: 36 }), ...items.map((_, i) => entrance(st, `#${id}-c${i}`, times[i], { distance: 40, dur: st.motion.dur * 0.8 }))].join('\n');
+  ${items.map((t, i) => `<div id="${id}-c${i}" class="${id}-card">${cardSketch(st, `${id}-c${i}`)}<div class="${id}-num">${i + 1}</div><div class="${id}-t">${esc(t)}</div></div>`).join('\n  ')}</div></div>`;
+  const script = [entrance(st, `#${id}-h`, 0.15, { distance: 36 }), ...items.flatMap((_, i) => [entrance(st, `#${id}-c${i}`, times[i], { distance: 40, dur: st.motion.dur * 0.8 }), cardSketchTween(st, `${id}-c${i}`, times[i])])].filter(Boolean).join('\n');
   return shell(id, ctx.canvas, css, body, script, st);
 }
 
@@ -147,13 +151,13 @@ function compare(id, s, ctx) {
   const right = (c.right ?? []).slice(0, 3);
   const narrow = ctx.canvas.width < 1000;
   const mid = Math.min(ctx.duration * 0.45, ctx.duration - 1.6);
-  const col = (side, title, items, hot) => `<div id="${id}-${side}" class="${id}-col${hot ? ` ${id}-hot` : ''}"><div class="${id}-ct">${esc(title)}</div>${items.map((t, i) => `<div id="${id}-${side}${i}" class="${id}-ci">${esc(t)}</div>`).join('')}</div>`;
+  const col = (side, title, items, hot) => `<div id="${id}-${side}" class="${id}-col${hot ? ` ${id}-hot` : ''}">${cardSketch(st, `${id}-${side}`, { hot })}<div class="${id}-ct">${esc(title)}</div>${items.map((t, i) => `<div id="${id}-${side}${i}" class="${id}-ci">${esc(t)}</div>`).join('')}</div>`;
   const css = `
   #${id}-box { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
   #${id}-h { margin: 0 0 40px; ${headCss(st, narrow ? 56 : 72)} }
   #${id}-row { display: flex; flex-direction: ${narrow ? 'column' : 'row'}; gap: 32px; }
   .${id}-col { flex: 1; ${cardCss(st)} padding: ${narrow ? '22px 28px' : '34px 36px'}; opacity: 0.8; }
-  .${id}-hot { border-color: ${st.palette.accent}; outline: 3px solid ${st.palette.accent}; outline-offset: -3px; opacity: 1; }
+  .${id}-hot { ${st.card.rough ? '' : `border-color: ${st.palette.accent}; outline: 3px solid ${st.palette.accent}; outline-offset: -3px; `}opacity: 1; }
   .${id}-ct { font-size: ${narrow ? 36 : 44}px; font-weight: 800; margin-bottom: 18px; font-family: "${st.font.display}", sans-serif; text-transform: ${st.font.headCase}; }
   .${id}-hot .${id}-ct { color: ${st.card.text ? '#111111' : st.palette.accent}; }
   .${id}-ci { font-size: ${narrow ? 30 : 38}px; font-weight: 500; margin-top: 12px; }`;
@@ -162,7 +166,9 @@ function compare(id, s, ctx) {
   ${col('r', c.right_title || 'After', right, true)}</div></div>`;
   const script = `${entrance(st, `#${id}-h`, 0.15, { distance: 36 })}
 ${entrance(st, `#${id}-l`, 0.6, { distance: 40 })}
+${cardSketchTween(st, `${id}-l`, 0.6)}
 ${entrance(st, `#${id}-r`, Math.max(1.2, mid), { distance: 40 })}
+${cardSketchTween(st, `${id}-r`, Math.max(1.2, mid))}
   tl.fromTo("#${id}-r", { scale: 1 }, { scale: 1.03, duration: 0.4, ease: "power2.out", yoyo: true, repeat: 1 }, ${r2(Math.max(1.9, mid + st.motion.dur))});`;
   return shell(id, ctx.canvas, css, body, script, st);
 }
@@ -211,11 +217,13 @@ function cta(id, s, ctx) {
   const st = ctx.style;
   const button = s.bullets[0] || 'Get started';
   const narrow = ctx.canvas.width < 1000;
-  const btnRadius = st.card.radius === 0 ? 0 : 999;
+  const rough = !!st.card.rough;
+  // Sketch: the classic hand-drawn border-radius wobble and an ink outline.
+  const btnRadius = rough ? '255px 18px 225px 18px / 18px 225px 18px 255px' : `${st.card.radius === 0 ? 0 : 999}px`;
   const css = `
   #${id}-box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: ${narrow ? 'flex-start' : 'center'}; justify-content: center; text-align: ${narrow ? 'left' : 'center'}; }
   #${id}-h { margin: 0; ${headCss(st, narrow ? 64 : 104)} max-width: ${ctx.canvas.width - (narrow ? 0 : 80)}px; }
-  #${id}-btn { margin-top: ${narrow ? 40 : 56}px; padding: ${narrow ? '20px 44px' : '26px 64px'}; border-radius: ${btnRadius}px; background: ${st.palette.accent}; color: ${st.palette.onAccent}; font-size: ${narrow ? 36 : 46}px; font-weight: 800; font-family: "${st.font.display}", sans-serif; text-transform: ${st.font.headCase}; transform-origin: ${narrow ? 'left center' : 'center'};${st.marker === 'glow' ? ` box-shadow: 0 0 40px ${st.palette.accent};` : ''}${st.card.radius === 0 ? ' box-shadow: 8px 8px 0 #000000;' : ''} }
+  #${id}-btn { margin-top: ${narrow ? 40 : 56}px; padding: ${narrow ? '20px 44px' : '26px 64px'}; border-radius: ${btnRadius}; background: ${st.palette.accent};${rough ? ` border: 3px solid ${st.palette.text};` : ''} color: ${st.palette.onAccent}; font-size: ${narrow ? 36 : 46}px; font-weight: 800; font-family: "${st.font.display}", sans-serif; text-transform: ${st.font.headCase}; transform-origin: ${narrow ? 'left center' : 'center'};${st.marker === 'glow' ? ` box-shadow: 0 0 40px ${st.palette.accent};` : ''}${st.card.radius === 0 && !rough ? ' box-shadow: 8px 8px 0 #000000;' : ''} }
   #${id}-sub { margin-top: ${narrow ? 22 : 30}px; font-size: ${narrow ? 30 : 38}px; color: ${st.palette.muted}; }`;
   const body = `<div id="${id}-box">${logoHtml(id, ctx, narrow)}<h1 id="${id}-h">${esc(s.headline)}</h1><div id="${id}-btn">${esc(button)}</div>${s.bullets[1] ? `<div id="${id}-sub">${esc(s.bullets[1])}</div>` : ''}</div>`;
   const script = `${logoTween(id, ctx)}

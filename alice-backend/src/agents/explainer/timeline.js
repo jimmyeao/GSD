@@ -16,7 +16,7 @@
  */
 
 import { buildLayoutHtml } from './layouts.js';
-import { resolveStyle } from './styles.js';
+import { resolveStyle, fontFaceCss } from './styles.js';
 import { resolveFx, transitionTweens as fxTransition, transitionLayer, TRANSITION_CSS, overlayLayer } from './effects.js';
 import { NATIVE } from './catalog.js';
 
@@ -168,6 +168,9 @@ function decorHtml(i, scene, st) {
       return `<div class="fill" style="background: ${bg};"></div>
 <div id="bgx-${i}-0" class="blob" style="${side}: -120px; top: -160px; background: ${a}55;"></div>
 <div id="bgx-${i}-1" class="blob" style="${side === 'right' ? 'left' : 'right'}: -200px; bottom: -260px; background: ${bg2};"></div>`;
+    case 'dotpaper':
+      return `<div class="fill" style="background: radial-gradient(ellipse at ${side === 'right' ? '80% 15%' : '20% 15%'}, #ffffffcc 0%, transparent 60%), ${bg};"></div>
+<div id="bgx-${i}-0" class="dots" style="background-image: radial-gradient(${st.palette.text}24 1.7px, transparent 2.2px);"></div>`;
     case 'spotlight':
       return `<div class="fill" style="background: linear-gradient(160deg, ${bg2} 0%, ${bg} 70%);"></div>
 <div id="bgx-${i}-0" class="spot" style="background: radial-gradient(circle, ${a}55 0%, transparent 60%);"></div>`;
@@ -190,6 +193,7 @@ function decorTweens(i, slot, st) {
     case 'aurora': return [
       `tl.fromTo("#bgx-${i}-0", { x: 0, y: 0 }, { x: ${i % 2 ? 80 : -80}, y: 60, duration: ${d}, ease: "sine.inOut" }, ${t});`,
       `tl.fromTo("#bgx-${i}-1", { x: 0, y: 0 }, { x: ${i % 2 ? -60 : 60}, y: -40, duration: ${d}, ease: "sine.inOut" }, ${t});`];
+    case 'dotpaper': return [`tl.fromTo("#bgx-${i}-0", { x: 0, y: 0 }, { x: ${i % 2 ? 18 : -18}, y: -12, duration: ${d}, ease: "sine.inOut" }, ${t});`];
     case 'spotlight': return [`tl.fromTo("#bgx-${i}-0", { x: ${i % 2 ? 900 : -300}, y: -100 }, { x: ${i % 2 ? -300 : 900}, y: 200, duration: ${d}, ease: "sine.inOut" }, ${t});`];
     default: return [];
   }
@@ -310,6 +314,7 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile } = {}) {
 <title>${esc(plan.title)}</title>
 <script src="assets/gsap.min.js"></script>
 <style>
+${fontFaceCss(st)}
   body { margin: 0; background: ${pal.bg}; }
   #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: ${pal.bg}; font-family: "${st.font.body}", sans-serif; }
   .bg { position: absolute; inset: 0; overflow: hidden; }
@@ -321,6 +326,7 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile } = {}) {
   .gridlines { position: absolute; inset: -120px 0 0 0; background-size: 60px 60px; }
   .blob { position: absolute; width: 900px; height: 900px; border-radius: 50%; filter: blur(120px); }
   .spot { position: absolute; width: 1400px; height: 1400px; border-radius: 50%; }
+  .dots { position: absolute; inset: -40px; background-size: 38px 38px; }
 ${TRANSITION_CSS}
 ${overlay.css}
   .kb { position: absolute; inset: 0; }

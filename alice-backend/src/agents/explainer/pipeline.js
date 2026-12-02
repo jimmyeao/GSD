@@ -33,8 +33,11 @@ import { layoutTimeline, buildIndexHtml, alignScriptWords, SAFE_AREAS } from './
 import { buildSceneHtml, runVisualPhase, migratePlan } from './visuals/index.js';
 import { writeScenes } from './sceneWriter.js';
 import { researchBrief, describeImages, extractUrls } from './research.js';
-import { resolveStyle } from './styles.js';
+import { resolveStyle, FONT_FILES } from './styles.js';
 import { assertRuntime, checkProject, renderProject, transcribe, GSAP_JS } from './hyperframesCli.js';
+
+// Bundled fonts (styles.FONT_FILES) copied into every project.
+const FONT_DIR = fileURLToPath(new URL('../../../data/fonts/', import.meta.url));
 
 export const EXPLAINERS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data', 'explainers');
 const LLM_WAIT_MS = 8 * 60_000; // vllm-laguna cold restart after a ComfyUI session
@@ -109,6 +112,10 @@ export function projectDir(id) {
   mkdirSync(join(dir, 'compositions'), { recursive: true });
   mkdirSync(join(dir, '.work'), { recursive: true });
   copyFileSync(GSAP_JS, join(dir, 'assets/gsap.min.js'));
+  mkdirSync(join(dir, 'assets/fonts'), { recursive: true });
+  for (const { file } of Object.values(FONT_FILES).flat()) {
+    if (existsSync(join(FONT_DIR, file))) copyFileSync(join(FONT_DIR, file), join(dir, 'assets/fonts', file));
+  }
   return dir;
 }
 

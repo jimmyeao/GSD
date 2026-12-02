@@ -22,7 +22,7 @@ import { ALLOWED_FONTS } from './planner.js';
 import { SAFE_AREAS } from './timeline.js';
 import { buildSceneHtml, isLayoutScene } from './visuals/index.js';
 import { loadCatalog, itemSource } from './catalog.js';
-import { resolveStyle } from './styles.js';
+import { resolveStyle, STYLE_FONTS } from './styles.js';
 
 const MAX_FIX_ROUNDS = 2;
 const ANTI_SECOND_GUESS = 'Think briefly, write the file once, and output it immediately — do not reconsider, revise, or second-guess it once written.';
@@ -190,7 +190,9 @@ export function staticCheck(html, compId, font, scene = null, { logoFile, allowI
   const allowed = new Set([...allowImgSrc, ...(logoFile ? [logoFile] : [])]);
   const stripped = html.replace(/<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi, (tag, src) => (allowed.has(src) ? '' : tag));
   if (/<(img|video|audio|iframe|canvas)\b/i.test(stripped)) problems.push(allowed.size ? `no <img>/<video>/<audio>/<iframe>/<canvas> elements other than ${[...allowed].map(a => `<img src="${a}">`).join(', ')}` : 'no <img>/<video>/<audio>/<iframe>/<canvas> elements');
-  if (/url\(|https?:\/\//i.test(html)) problems.push('no url() or http(s) links');
+  // The one allowed url(): a bundled project font (styles.fontFaceCss), as the layout library writes it.
+  const noFontFaces = html.replace(/@font-face\s*\{[^}]*url\("assets\/fonts\/[\w.-]+\.woff2"\)[^}]*\}/g, '');
+  if (/url\(|https?:\/\//i.test(noFontFaces)) problems.push('no url() or http(s) links');
   if (/Math\.random|Date\.now|new Date|setTimeout|setInterval|requestAnimationFrame|repeat:\s*-1/.test(html)) problems.push('no Math.random/Date/timers/infinite repeats');
   if (/<br\b/i.test(html)) problems.push('no <br>');
   problems.push(...timingProblems((html.match(/<script[\s\S]*?<\/script>/gi) ?? []).join('\n'), duration));
@@ -213,7 +215,7 @@ export function staticCheck(html, compId, font, scene = null, { logoFile, allowI
   if (/registerPlugin|SplitText|TextPlugin|ScrambleText|MotionPath|DrawSVG|MorphSVG|\btext\s*:\s*["'`{]/.test(html)) problems.push('no gsap plugins (no text: tweens) — wrap words in spans, or tween a plain object and set textContent in onUpdate');
   for (const m of html.matchAll(/font-family\s*:\s*([^;}"]*(?:"[^"]*"[^;}"]*)*)/gi)) {
     for (const f of m[1].split(',').map(s => s.trim().replace(/^['"]|['"]$/g, ''))) {
-      if (f && !/^(sans-serif|serif|monospace|system-ui|inherit)$/i.test(f) && f !== font && !ALLOWED_FONTS.includes(f)) {
+      if (f && !/^(sans-serif|serif|monospace|system-ui|inherit)$/i.test(f) && f !== font && !ALLOWED_FONTS.includes(f) && !STYLE_FONTS.includes(f)) {
         problems.push(`font "${f}" is not allowed — use "${font}"`);
       }
     }

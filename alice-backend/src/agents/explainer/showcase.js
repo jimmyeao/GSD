@@ -147,7 +147,8 @@ export function showcase(id, s, ctx) {
   #${id}-viewport { position: relative; overflow: hidden;${Hv ? ` height: ${Math.round(Hv)}px;` : ''} }
   #${id}-stage { position: relative; width: ${shotW}px; transform-origin: 0 0; }
   #${id}-stage img, #${id}-stage video { display: block; width: 100%; height: auto; }
-  #${id}-vid { position: absolute; left: 0; top: 0; }${act.css}`;
+${video ? `
+  #${id}-vid { position: absolute; left: 0; top: 0; }` : ''}${act.css}`;
   const body = `<div id="${id}-txt">${mk.html}<h1 id="${id}-h">${esc(s.headline)}</h1>
   <div id="${id}-list">${s.bullets.map((b, i) => `<div id="${id}-b${i}" class="${id}-item"><span class="${id}-dot"></span>${esc(b)}</div>`).join('')}</div></div>
   <div id="${id}-shot"><div id="${id}-win"><div id="${id}-chrome"><span class="${id}-dotc" style="background:#ff5f57"></span><span class="${id}-dotc" style="background:#febc2e"></span><span class="${id}-dotc" style="background:#28c840"></span></div>

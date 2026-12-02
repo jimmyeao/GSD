@@ -97,6 +97,21 @@ layout`) test; planner rejects unknown kinds / unavailable kinds.
 
 ## Phase 1 — hand-drawn look: Rough.js + Excalidraw
 
+**Status: built 2026-12-02 (uncommitted).** `sketch.js` (Rough.js → static
+seeded SVG + draw-on tweens), a `sketch` preset in `styles.js` (dot paper,
+Caveat/Kalam bundled in `data/fonts` with OFL texts and declared via
+`@font-face`, rough cards, scribble marker, highlighter accents), and the
+`diagram` kind in `visuals/diagram.js` + `visuals/diagramLayout.js`
+(flow / cycle / hub; works in every style, wobbly only in sketch). Tests:
+`tests/explainerSketch.test.js`, `tests/explainerDiagram.test.js`.
+Changes from the plan below:
+- Diagrams are drawn with Rough.js directly (what Excalidraw renders with)
+  rather than `@excalidraw/utils` `exportToSvg` in Chromium — same look,
+  deterministic, no browser step or React dependency.
+- No boil effect yet; golden-frame snapshots were replaced by a manual
+  render check (all layouts × sketch, diagrams × midnight/boldpop/sketch,
+  `hyperframes check` clean).
+
 **1a. `sketch` style** (`styles.js`): paper background, marker font from
 `ALLOWED_FONTS` (or bundle one via @font-face once verified HyperFrames
 resolves it), Rough.js-drawn cards, underlines, arrows, bullets.

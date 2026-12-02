@@ -27,6 +27,9 @@ function fakeKind(over = {}) {
   return { def, calls };
 }
 
+// These tests exercise the registry itself, so start from layout alone
+// (built-in kinds such as diagram are tested in their own files).
+for (const id of visualKinds()) unregisterVisual(id);
 afterEach(() => { for (const id of visualKinds()) unregisterVisual(id); });
 
 describe('visual kind registry', () => {

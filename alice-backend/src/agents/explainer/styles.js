@@ -10,9 +10,12 @@
  * accent from the plan is kept, and swapped for the preset's own accent if
  * it would be unreadable on the preset's background.
  *
- * Fonts are limited to ones HyperFrames resolves without an @font-face
- * (see planner ALLOWED_FONTS).
+ * Fonts are ones HyperFrames resolves without an @font-face: its bundled
+ * set (planner ALLOWED_FONTS) or a Google Fonts family it fetches and
+ * caches on first render (Sketch's Caveat / Kalam).
  */
+
+import { roughSvg, roughness, seedOf, drawTween } from './sketch.js';
 
 export const STYLES = {
   midnight: {
@@ -99,7 +102,42 @@ export const STYLES = {
     panel: { radius: 24, border: 'glow', shadow: '0 0 70px ACCENT44' },
     transition: { type: 'flash', dur: 0.4 },
   },
+  sketch: {
+    label: 'Sketch', mode: 'light',
+    description: 'hand-drawn whiteboard / notebook — dotted paper, marker handwriting, scribbled cards and underlines that draw themselves; friendly how-it-works, onboarding, education',
+    colors: { bg: '#fbfaf6', bg2: '#f0ede4', text: '#1f2328', muted: 'rgba(31,35,40,0.72)' },
+    accentFallback: '#e8590c',
+    font: { display: 'Caveat', body: 'Kalam', headWeight: 700, headCase: 'none', tracking: '0em', lineHeight: 1.02, scale: 1.2 },
+    motion: { entrance: 'rise', ease: 'power2.out', emph: 'back.out(1.5)', dur: 0.6, stagger: 0.7 },
+    marker: 'scribble', bullet: 'circle', highlight: 'marker',
+    // rough: cards are Rough.js outlines (cardSketch) instead of CSS boxes.
+    card: { bg: 'transparent', border: 'none', radius: 0, shadow: 'none', rough: true },
+    background: 'dotpaper', imageShade: 'light',
+    caption: { bg: '#fffef9', color: '#1f2328', radius: 8, weight: 700, transform: 'none', border: '2px solid #1f2328' },
+    panel: { radius: 10, border: 'hairline', shadow: '8px 10px 0 rgba(31,35,40,0.16)' },
+    transition: { type: 'wipe', dur: 0.6 },
+  },
 };
+
+/**
+ * Fonts HyperFrames doesn't bundle ship in data/fonts (SIL OFL — licence
+ * texts beside them); pipeline.projectDir copies them to assets/fonts/ and
+ * every file that uses them declares them (fontFaceCss), so renders never
+ * depend on a network font fetch.
+ */
+export const FONT_FILES = {
+  Caveat: [{ file: 'caveat.woff2', weight: '400 700' }],
+  Kalam: [{ file: 'kalam-400.woff2', weight: '400' }, { file: 'kalam-700.woff2', weight: '700' }],
+};
+
+/** @font-face rules for the style's bundled fonts ('' for HyperFrames' own fonts). */
+export function fontFaceCss(style) {
+  const fams = [...new Set([style.font.display, style.font.body])].filter(f => FONT_FILES[f]);
+  return fams.flatMap(f => FONT_FILES[f].map(({ file, weight }) => `  @font-face { font-family: "${f}"; src: url("assets/fonts/${file}") format("woff2"); font-weight: ${weight}; font-style: normal; font-display: block; }`)).join('\n');
+}
+
+/** Every font family a preset uses (allowed in scene files besides ALLOWED_FONTS). */
+export const STYLE_FONTS = [...new Set(Object.values(STYLES).flatMap(p => [p.font.display, p.font.body]))];
 
 export const STYLE_IDS = Object.keys(STYLES);
 export const DEFAULT_STYLE = 'midnight';
@@ -165,6 +203,10 @@ export function marker(style, id, at = 0.1) {
     case 'block': return { html: `<div id="${id}-mk"></div>`, css: `#${id}-mk { width: 90px; height: 90px; background: ${a}; margin-bottom: 30px; }`, tween: `  tl.fromTo("#${id}-mk", { scale: 0, rotation: -45 }, { scale: 1, rotation: 0, duration: 0.45, ease: "back.out(2)" }, ${at});` };
     case 'bracket': return { html: `<div id="${id}-mk">[ ${'//'} ]</div>`, css: `#${id}-mk { font-family: "Roboto", sans-serif; font-size: 30px; letter-spacing: 0.3em; color: ${a}; margin-bottom: 26px; text-shadow: 0 0 18px ${a}; }`, tween: `  tl.fromTo("#${id}-mk", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "power2.out" }, ${at});` };
     case 'dot': return { html: `<div id="${id}-mk"></div>`, css: `#${id}-mk { width: 26px; height: 26px; border-radius: 50%; background: ${a}; margin-bottom: 30px; }`, tween: `  tl.fromTo("#${id}-mk", { scale: 0 }, { scale: 1, duration: 0.6, ease: "back.out(2)" }, ${at});` };
+    case 'scribble': {
+      const svg = roughSvg({ id: `${id}-mk`, width: 220, height: 28, shapes: [{ type: 'curve', args: [[[6, 18], [60, 9], [118, 19], [176, 10], [214, 15]]], opts: { seed: seedOf(`${id}-mk`), ...roughness(style), stroke: a, strokeWidth: 6 } }] });
+      return { html: svg, css: `#${id}-mk { display: block; width: 220px; height: 28px; margin-bottom: 24px; overflow: visible; }`, tween: drawTween(`#${id}-mk`, at, { dur: 0.7 }) };
+    }
     case 'glow': return { html: `<div id="${id}-mk"></div>`, css: `#${id}-mk { width: 160px; height: 6px; border-radius: 3px; background: ${a}; box-shadow: 0 0 24px ${a}, 0 0 48px ${a}; margin-bottom: 34px; }`, tween: `  tl.fromTo("#${id}-mk", { scaleX: 0, opacity: 0, transformOrigin: "left center" }, { scaleX: 1, opacity: 1, duration: 0.5, ease: "power3.out" }, ${at});` };
     default: return { html: '', css: '', tween: '' };
   }
@@ -178,6 +220,7 @@ export function bulletCss(style, cls, size = 18) {
     case 'dash': return `.${cls} { width: ${size * 1.6}px; height: 2px; background: ${a}; margin-right: 22px; flex: none; }`;
     case 'chevron': return `.${cls} { width: ${size * 0.7}px; height: ${size * 0.7}px; border-right: 3px solid ${a}; border-top: 3px solid ${a}; transform: rotate(45deg); margin-right: 26px; flex: none; }`;
     case 'check': return `.${cls} { width: ${size * 0.55}px; height: ${size}px; border-right: 4px solid ${a}; border-bottom: 4px solid ${a}; transform: rotate(45deg) translateY(-3px); margin-right: 26px; flex: none; filter: drop-shadow(0 0 6px ${a}); }`;
+    case 'circle': return `.${cls} { width: ${size}px; height: ${size}px; border: 3px solid ${a}; border-radius: 52% 46% 55% 44% / 48% 55% 45% 52%; transform: rotate(-8deg); margin-right: 24px; flex: none; }`;
     default: return `.${cls} { width: ${size}px; height: ${size}px; border-radius: 50%; background: ${a}; margin-right: 22px; flex: none; }`;
   }
 }
@@ -185,5 +228,23 @@ export function bulletCss(style, cls, size = 18) {
 /** Card surface CSS. */
 export function cardCss(style) {
   const c = style.card;
-  return `background: ${c.bg}; border: ${c.border}; border-radius: ${c.radius}px; box-shadow: ${c.shadow};${c.text ? ` color: ${c.text};` : ''}`;
+  return `background: ${c.bg}; border: ${c.border}; border-radius: ${c.radius}px; box-shadow: ${c.shadow};${c.text ? ` color: ${c.text};` : ''}${c.rough ? ' position: relative;' : ''}`;
 }
+
+/**
+ * Hand-drawn outline for card element `elId` (first child of the card), or
+ * '' when the style's cards are plain CSS. Drawn in a 400x240 box and
+ * stretched to the card; non-scaling strokes keep the pen width constant.
+ */
+export function cardSketch(style, elId, { hot = false } = {}) {
+  if (!style.card.rough) return '';
+  const stroke = hot ? style.palette.accent : style.palette.text;
+  return roughSvg({
+    id: `${elId}-rk`, width: 400, height: 240, preserve: 'none', nonScaling: true,
+    style: 'position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;',
+    shapes: [{ type: 'rectangle', args: [5, 5, 390, 230], opts: { seed: seedOf(elId), ...roughness(style), stroke, strokeWidth: hot ? 4 : 2.6 } }],
+  });
+}
+
+/** Draw-on tween for cardSketch (or '' for plain cards). */
+export const cardSketchTween = (style, elId, at) => (style.card.rough ? drawTween(`#${elId}-rk`, at, { dur: 0.8 }) : '');
