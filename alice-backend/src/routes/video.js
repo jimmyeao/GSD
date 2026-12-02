@@ -245,6 +245,13 @@ export function createVideoRouter({
     }
   });
 
+  router.post('/projects/:id/discard-edits', async (req, res) => {
+    const p = owned(req, res);
+    if (!p) return;
+    if (p.busy) return busy(res);
+    try { res.json(withMedia(await session.discardStudioEdits(p.convId))); } catch (err) { sendError(res, err, 'discard the Studio edits'); }
+  });
+
   router.delete('/projects/:id', async (req, res) => {
     const p = owned(req, res);
     if (!p) return;

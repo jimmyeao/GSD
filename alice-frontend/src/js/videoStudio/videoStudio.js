@@ -114,7 +114,7 @@ export class VideoStudio {
     if (p.stage !== 'done' || !p.handEdited) return null;
     const busy = (ev) => { ev.currentTarget.disabled = true; };
     return el('div', { class: 'vs-banner' },
-      el('div', {}, 'This video has hand edits from HyperFrames Studio. Style, storyboard and media changes rebuild it from the storyboard and would replace them.'),
+      el('div', {}, 'This video includes hand edits from HyperFrames Studio. Keep them with "Render my edits" (after more Studio changes), or discard them to change the style, storyboard or media and render again.'),
       el('div', { class: 'vs-row' },
         el('button', {
           class: 'vs-btn vs-primary', disabled: p.busy, title: 'Render the video exactly as edited in HyperFrames Studio',
@@ -123,6 +123,14 @@ export class VideoStudio {
             try { await videoApi.revise(p.convId, 'render my edits'); this._progress(p.convId, '> Rendering your Studio edits…\n'); await this.open(p.convId); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
           },
         }, 'Render my edits'),
+        el('button', {
+          class: 'vs-btn', disabled: p.busy, title: 'Go back to the storyboard; the next render rebuilds every scene and drops the Studio edits',
+          onclick: async (ev) => {
+            if (!window.confirm('Discard the HyperFrames Studio edits? The video goes back to the storyboard and the next render rebuilds every scene without them.')) return;
+            busy(ev);
+            try { this.project = await videoApi.discardEdits(p.convId); this._progress(p.convId, '> Studio edits discarded — the storyboard is open again.\n'); this._render(); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
+          },
+        }, 'Discard Studio edits'),
         el('button', {
           class: 'vs-btn', disabled: p.busy, title: 'Copy the storyboard and media into a new video; this one keeps its Studio edits',
           onclick: async (ev) => {
@@ -205,7 +213,9 @@ export class VideoStudio {
       send.disabled = true;
       try { await videoApi.revise(p.convId, message); box.value = ''; this._progress(p.convId, `> You: ${message}\n`); await this.open(p.convId); } catch (err) { this._toast(errorText(err)); send.disabled = false; }
     });
-    return el('div', { class: 'vs-revise' }, box, send, el('div', { class: 'vs-hint' }, 'Same as messaging the video\'s chat — the reply is posted there too.'));
+    const held = p.stage === 'done' && p.handEdited
+      ? el('div', { class: 'vs-hint' }, 'Revisions are held back while the video has Studio edits — discard them first (or add "anyway" to your message).') : null;
+    return el('div', { class: 'vs-revise' }, box, send, held, el('div', { class: 'vs-hint' }, 'Same as messaging the video\'s chat — the reply is posted there too.'));
   }
 
   _logPanel() {

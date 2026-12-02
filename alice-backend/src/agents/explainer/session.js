@@ -56,7 +56,8 @@ export function save(dir, state) {
 
 /** Newest mtime of the files Studio edits (composition HTML). */
 export function compositionMtime(dir) {
-  const files = [join(dir, 'index.html'), ...readdirSync(join(dir, 'compositions')).filter(f => f.endsWith('.html')).map(f => join(dir, 'compositions', f))];
+  const comps = join(dir, 'compositions');
+  const files = [join(dir, 'index.html'), ...(existsSync(comps) ? readdirSync(comps) : []).filter(f => f.endsWith('.html')).map(f => join(dir, 'compositions', f))];
   return Math.max(0, ...files.filter(existsSync).map(f => statSync(f).mtimeMs));
 }
 export const hasStudioEdits = (dir, state) => !!state.handEdited || (state.composedAt && compositionMtime(dir) > state.composedAt + 2000);
@@ -260,7 +261,7 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
       return;
     }
     if (state.stage === 'done' && hasStudioEdits(dir, state) && !OVERRIDE_EDITS.test(message)) {
-      ui.say('You\'ve edited this video in Studio. Revising the storyboard would rebuild the composition and **replace those edits**.\n\nReply **render my edits** to render what you have in Studio, or repeat your request with the word **anyway** to revise the storyboard (and lose the Studio edits).');
+      ui.say('You\'ve edited this video in Studio. Revising the storyboard would rebuild the composition and **replace those edits**.\n\nReply **render my edits** to render what you have in Studio, or repeat your request with the word **anyway** to revise the storyboard (and lose the Studio edits). In the Video page, **Discard Studio edits** does the same and reopens the storyboard.');
       return;
     }
 

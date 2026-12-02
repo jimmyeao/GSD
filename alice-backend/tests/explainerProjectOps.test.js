@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { EXPLAINERS_DIR } from '../src/agents/explainer/pipeline.js';
 import {
   readProject, pickSceneAsset, uploadSceneBackground, regenerateSceneAsset, duplicateProject, trashProject, setCritiqueIgnored,
-  updateProjectPlan,
+  updateProjectPlan, discardStudioEdits,
 } from '../src/agents/explainer/projectOps.js';
 import { binKeys, AssetBinError } from '../src/agents/explainer/assetBin.js';
 import { RegenerateError } from '../src/agents/explainer/regenerate.js';
@@ -105,6 +105,17 @@ describe('asset bin operations', () => {
     assert.equal(state(SRC).plan.style, 'neon');
     makeProject(SRC, { stage: 'rendering' });
     await assert.rejects(updateProjectPlan(SRC, { style: 'neon' }), (e) => e.code === 'STAGE');
+  });
+
+  it('discarding Studio edits reopens the storyboard and clears the hand-edit flag', async () => {
+    makeProject(SRC, { stage: 'done', handEdited: true });
+    const v = await discardStudioEdits(SRC);
+    assert.equal(v.stage, 'storyboard');
+    assert.equal(v.handEdited, false);
+    assert.equal(state(SRC).animaticStale, true);
+    await updateProjectPlan(SRC, { style: 'neon' }); // edits work again
+    assert.equal(state(SRC).plan.style, 'neon');
+    await assert.rejects(discardStudioEdits(SRC), (e) => e.code === 'STAGE');
   });
 
   it('regenerate runs GPU kinds through the render queue and picks the result', async () => {

@@ -10,7 +10,7 @@
 
 import { existsSync, statSync, cpSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { load, save, isBusy, checkConv, withProjectLock, showStoryboard, hasStudioEdits } from './session.js';
+import { load, save, isBusy, checkConv, withProjectLock, showStoryboard, hasStudioEdits, compositionMtime } from './session.js';
 import { EXPLAINERS_DIR, projectDir, addImages, validateImages } from './pipeline.js';
 import { assertRuntime } from './hyperframesCli.js';
 import { applyPlanEdit, PlanEditError } from './planEdit.js';
@@ -73,6 +73,22 @@ export async function updateProjectPlan(convId, { discardStudioEdits = false, ..
     const plan = applyPlanEdit(state.plan, patch, { media: state.ctx?.images ?? [] }); // validate before reopening
     reopenForAssets(dir, state, 'the storyboard', { discardStudioEdits: discardStudioEdits === true });
     state.plan = plan;
+    state.animaticStale = true;
+    save(dir, state);
+    return view(convId);
+  });
+}
+
+/**
+ * Throw away HyperFrames Studio hand edits: the video goes back to the
+ * storyboard and the next render rebuilds every scene from the plan.
+ */
+export async function discardStudioEdits(convId) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage !== 'done') throw stageError(`only a finished video has Studio edits to discard (this video is: ${state.stage})`);
+    state.handEdited = false;
+    state.composedAt = compositionMtime(dir); // today's files are the baseline until the re-render overwrites them
+    state.stage = 'storyboard';
     state.animaticStale = true;
     save(dir, state);
     return view(convId);

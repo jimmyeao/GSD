@@ -69,6 +69,7 @@ before(async () => {
         return project(newId, { title: 'Video 10 (copy)' });
       },
       trashProject: async (id) => { ops.push(['trash', id]); return { trashed: id }; },
+      discardStudioEdits: async (id) => { ops.push(['discard', id]); return projects[id]; },
     },
     start: (userId, convId, action) => started.push({ userId, convId, action }),
     link: (projectId, userId) => `https://studio.test/open?p=${projectId}&u=${userId}`,
@@ -254,6 +255,11 @@ describe('frame-check, duplicate, delete, queue routes', () => {
   it('delete trashes the caller\'s project only', async () => {
     assert.equal((await call('DELETE', '/projects/20')).status, 404);
     assert.deepEqual((await call('DELETE', '/projects/10')).json, { trashed: 10 });
+  });
+  it('discard-edits runs on the caller\'s project only', async () => {
+    assert.equal((await call('POST', '/projects/20/discard-edits')).status, 404);
+    assert.equal((await call('POST', '/projects/10/discard-edits')).status, 200);
+    assert.deepEqual(ops.at(-1), ['discard', 10]);
   });
   it('queue status and cancel', async () => {
     assert.equal((await call('GET', '/queue')).json.jobs[0].own, true);
