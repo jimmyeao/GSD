@@ -405,6 +405,34 @@ EEVEE meets the < 3 min target and is the default; Cycles OptiX is the
 "hero shot" option (lower samples + OptiX denoise to get it under target).
 EEVEE templates must enable raytracing / probes or metal and glass render dark.
 
+**Status: first slice built 2026-12-02 (uncommitted).**
+- `alice-backend/blender/`: `render.py` (entry: spec JSON → template →
+  RGBA PNG sequence, or one still; prints ALICE_RENDER_OK), `common.py`
+  (render setup, bundled studio-light HDRIs, materials, three-point rig,
+  camera fit, keyframes incl. Blender 4.4+ slotted actions) and templates
+  `product_hero` (Hunyuan3D GLB — shared cache with the three.js
+  turntable, `visuals/productModel.js` — or the photo on a card, on a lit
+  pedestal, slow orbit), `logo_3d` (the traced logo as a beveled 2D curve
+  extrusion, swing-in + light sweep), `text_3d` (headline as 3D type,
+  *accent* words in the accent colour; serif styles get a serif font).
+- Colour: Standard view transform, not AgX — AgX tone-mapped brand colours
+  (accent came out brown, white grey) next to the HTML around the clip.
+- `visuals/blender.js` kind (cpu + gpu phases): the animatic gets one real
+  preview frame (~1.5 s each); the full render makes the clip in the render
+  queue's exclusive GPU window (EEVEE ~0.47 s/frame at 1680×630: 110-140 s
+  for a 8-10 s scene), encodes VP9 WebM with alpha (verified: HyperFrames
+  composites it transparently over the style background), cached by every
+  input incl. the template source. `visuals/blenderRun.js`: own process
+  group, timeout/cancel kill the tree, needs exit 0 + OK marker, always
+  CYCLES_CUDA_NO_INTEGRATED=1. Registry prepare ctx now has `plan` and the
+  scene `duration`. "hero" quality = Cycles (48 spp, denoised).
+- Studio page Graphics → "Cinematic 3D clip (Blender)"; chat storyboard
+  table and frame-check prompt know the kind.
+- Tests: spec validation, cache key, prepare (Blender stubbed), runner
+  (exit/marker, timeout and cancel kill, mocked spawn), HTML; real render
+  behind RENDER_TESTS=1.
+- Not yet: `isometric-scene` template, the laptop worker, LLM-authored bpy.
+
 **Design — headless, templated, not interactive MCP.** Blender MCP exists to
 let a chat agent poke a running Blender UI; Alice needs repeatable batch
 renders. So:

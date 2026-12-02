@@ -26,7 +26,8 @@
  *     plannerHint: string                         one line for the planner prompt
  *     validate(spec, scene): { spec } | { error } untrusted LLM spec → clean spec
  *     prepare?(ctx): Promise<object|void>         makes assets; result merged into assets[i].visual
- *                    ctx: { dir, index, scene, spec, asset, images, phase, onProgress }
+ *                    ctx: { dir, index, scene, spec, asset, images, phase, plan, duration, onProgress }
+ *                    (duration: the scene's length in seconds when known — the full render)
  *     build(compId, scene, spec, info): string    scene sub-composition HTML
  *   }
  * build() gets the same `info` as the layout library (style, palette, font,
@@ -140,7 +141,7 @@ export function buildSceneHtml(compId, scene, info, { onWarning = () => {} } = {
  * demotes that scene to "layout" (plan is mutated) and becomes a warning.
  * @returns {Promise<string[]>} warnings
  */
-export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [] } = {}) {
+export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [], durations = [] } = {}) {
   const warnings = [];
   for (const [i, scene] of plan.scenes.entries()) {
     const v = visualOf(scene);
@@ -148,7 +149,7 @@ export async function runVisualPhase(phase, dir, plan, assets, { onProgress = ()
     if (!def.phases.includes(phase) || !def.prepare) continue;
     onProgress(`Scene ${i + 1}: preparing ${def.label}…`);
     try {
-      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, onProgress });
+      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, plan, duration: durations[i], onProgress });
       if (out) assets[i].visual = { ...(assets[i].visual ?? {}), ...out };
     } catch (err) {
       warnings.push(`scene ${i + 1}: ${def.label} failed (${err.message}) — standard layout used`);

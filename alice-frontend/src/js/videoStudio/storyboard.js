@@ -14,6 +14,8 @@ const THREE_TEMPLATES = {
   'logo-extrude': 'Logo in 3D', 'particles-to-logo': 'Particles form the logo', 'product-turntable': 'Product on a turntable (3D model from a photo)',
 };
 const LOGO_TEMPLATES = ['logo-extrude', 'particles-to-logo'];
+const BLENDER_TEMPLATES = { 'product-hero': 'Product hero shot (3D model from a photo)', 'logo-3d': 'Logo in 3D', 'text-3d': 'Headline in 3D type' };
+const HDRIS = { studio: 'Studio', city: 'City', sunset: 'Sunset', night: 'Night', interior: 'Interior' };
 const LAYOUTS = { bullets: 'Bullets', steps: 'Steps', stat: 'Big number', compare: 'Before / after', statement: 'Statement', showcase: 'Screenshot' };
 const MAX_SPEECH_WORDS = 28;
 const words = (s) => String(s ?? '').split(/\s+/).filter(Boolean).length;
@@ -112,19 +114,43 @@ export function renderStoryboard(project, { onSave, assets }) {
       const kind = el('select', { class: 'vs-input', disabled: ro },
         el('option', { value: 'layout', selected: visualKind === 'layout' }, 'Standard layout'),
         el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'),
-        el('option', { value: 'three', selected: visualKind === 'three' }, '3D'));
+        el('option', { value: 'three', selected: visualKind === 'three' }, '3D'),
+        el('option', { value: 'blender', selected: visualKind === 'blender' }, 'Cinematic 3D clip (Blender)'));
       kind.addEventListener('change', () => {
         const points = (e.steps?.length ? e.steps : e.bullets).slice(0, 5);
         set(i, 'visual', kind.value === 'diagram'
           ? { kind: 'diagram', spec: { layout: 'flow', nodes: points.slice(0, 4).map(label => ({ label })) } }
           : kind.value === 'three' ? { kind: 'three', spec: { template: 'orbit-reveal', items: points.length >= 2 ? points : ['First point', 'Second point'] } }
-            : { kind: 'layout', spec: {} });
+            : kind.value === 'blender' ? { kind: 'blender', spec: { template: 'text-3d', hdri: 'studio' } }
+              : { kind: 'layout', spec: {} });
         rerender();
       });
       body.append(field('Graphics', kind));
     }
 
-    if (visualKind === 'three') {
+    if (visualKind === 'blender') {
+      const spec = e.visual.spec ?? {};
+      const hasLogo = (project.images ?? []).some(m => m.kind === 'logo');
+      const photos = library.filter(m => m.kind !== 'video');
+      const tpl = el('select', { class: 'vs-input', disabled: ro }, Object.entries(BLENDER_TEMPLATES).map(([k, v]) => el('option', {
+        value: k, selected: spec.template === k, disabled: (k === 'logo-3d' && !hasLogo) || (k === 'product-hero' && !photos.length),
+      }, `${v}${k === 'logo-3d' && !hasLogo ? ' — attach a logo first' : ''}${k === 'product-hero' && !photos.length ? ' — add a photo first' : ''}`)));
+      const hdri = el('select', { class: 'vs-input', disabled: ro }, Object.entries(HDRIS).map(([k, v]) => el('option', { value: k, selected: (spec.hdri ?? 'studio') === k }, v)));
+      const text = el('input', { class: 'vs-input', disabled: ro, value: spec.text ?? e.headline ?? '' });
+      const photo = el('select', { class: 'vs-input', disabled: ro }, photos.map(m => el('option', { value: m.id, selected: spec.image === m.id }, `${m.name} — ${m.kind}`)));
+      const update = () => {
+        const t = tpl.value;
+        set(i, 'visual', { kind: 'blender', spec: { template: t, hdri: hdri.value, ...(t === 'text-3d' ? { text: text.value } : {}), ...(t === 'product-hero' ? { image: photo.value || photos[0]?.id } : {}) } });
+      };
+      tpl.addEventListener('change', () => { update(); rerender(); });
+      for (const x of [hdri, photo]) x.addEventListener('change', update);
+      text.addEventListener('input', update);
+      body.append(field('Blender template', tpl, 'the animatic shows one rendered frame; the clip (~2 min per scene on the GPU) is made in the full render'),
+        field('Lighting', hdri));
+      if (spec.template === 'text-3d') body.append(field('3D text', text, 'up to 48 characters; *asterisks* mark accent words'));
+      if (spec.template === 'product-hero') body.append(field('Product photo', photo, 'a clear photo on a plain background makes the best 3D model'));
+      if (spec.template === 'logo-3d') body.append(el('div', { class: 'vs-hint' }, 'Uses the logo attached to this video.'));
+    } else if (visualKind === 'three') {
       const spec = e.visual.spec ?? {};
       const hasLogo = (project.images ?? []).some(m => m.kind === 'logo');
       const photos = library.filter(m => m.kind !== 'video');
@@ -183,7 +209,7 @@ export function renderStoryboard(project, { onSave, assets }) {
         body.append(el('div', { class: 'vs-cols' }, el('div', {}, field('Left title', lt), field('Left points', l)), el('div', {}, field('Right title', rt), field('Right points', r))));
       }
     }
-    if (!['diagram', 'three'].includes(visualKind) && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
+    if (!['diagram', 'three', 'blender'].includes(visualKind) && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
       const bullets = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: (e.bullets ?? []).join('\n') });
       bullets.addEventListener('input', () => set(i, 'bullets', lines(bullets.value)));
       body.append(field(bookend ? (s.type === 'outro' ? 'Button text / subline (one per line)' : 'Subtitle') : 'Bullets (one per line)', bullets, bookend ? null : 'up to 3, a few words each'));

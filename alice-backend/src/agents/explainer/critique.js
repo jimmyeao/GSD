@@ -66,10 +66,12 @@ function intendedText(scene) {
   const parts = [scene.headline?.replace(/\*/g, '')];
   if (v.kind === 'diagram') parts.push(...(v.spec.nodes ?? []).map(n => n.label));
   else if (v.kind === 'three') parts.push(...(v.spec.items ?? [])); // logo / product templates show only the headline
+  else if (v.kind === 'blender') { if (v.spec.template === 'text-3d') parts.splice(0, 1, v.spec.text?.replace(/\*/g, '')); }
   else parts.push(...(scene.bullets ?? []));
   return parts.filter(Boolean).map(t => `"${t}"`).join(', ') || '(none)';
 }
 
+const BLENDER_LOOK = { 'product-hero': 'the product on a lit pedestal', 'logo-3d': 'the logo as a 3D object', 'text-3d': 'the headline as 3D lettering' };
 const THREE_LOOK = {
   'orbit-reveal': 'floating panels in perspective, each with a label', 'exploded-view': 'a stack of 3D layers with a label beside each',
   'logo-extrude': 'the logo as a 3D object', 'particles-to-logo': 'particles forming the logo', 'product-turntable': 'the product on a turntable',
@@ -80,7 +82,9 @@ export function critiquePrompt(scene, index, palette = {}) {
   const v = visualOf(scene);
   const three = v.kind === 'three'
     ? ` The graphics are a 3D render (${THREE_LOOK[v.spec.template] ?? '3D objects'}) — the 3D objects, their perspective and lighting are intended; judge only the text on top of them.`
-    : '';
+    : v.kind === 'blender'
+      ? ` The graphics are a rendered 3D clip (${BLENDER_LOOK[v.spec.template] ?? '3D'}) — or, in a draft, one still frame of it or a dashed placeholder box; all of that is intended.`
+      : '';
   return `These frames are from scene ${index + 1} of a 1920x1080 explainer video (shown smaller).${presenter}${three} Captions in a band at the bottom are expected.
 Intended on-screen text: ${intendedText(scene)}
 Palette: background ${palette.bg ?? 'n/a'}, text ${palette.text ?? 'n/a'}, accent ${palette.accent ?? 'n/a'}.

@@ -8,8 +8,9 @@ import { registerVisual, visualKind } from './registry.js';
 import { layoutKind } from './layout.js';
 import { diagramKind } from './diagram.js';
 import { threeKind } from './three.js';
+import { blenderKind } from './blender.js';
 
-for (const kind of [layoutKind, diagramKind, threeKind]) {
+for (const kind of [layoutKind, diagramKind, threeKind, blenderKind]) {
   if (!visualKind(kind.id)) registerVisual(kind);
 }
 

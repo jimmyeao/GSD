@@ -266,7 +266,8 @@ export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick =
     }
   }
   // CPU-made visuals appear in the animatic; GPU ones render as placeholders.
-  for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images })) onProgress(`⚠ ${w}`);
+  const durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
+  for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images, durations })) onProgress(`⚠ ${w}`);
   const slots = writeComposition(dir, plan, assets, { portraitFile, logoFile: logoOf(ctx), onWarning: (w) => onProgress(`⚠ ${w}`) });
   onProgress('Rendering storyboard animatic…');
   const file = await renderProject(dir, join(dir, 'animatic.mp4'), { quality: 'draft', fps: 24 });
@@ -328,8 +329,10 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
 
   // Visual kinds that render on the GPU (Blender, …) run once ComfyUI has
   // released its memory, before the LLM is needed again; then CPU ones.
-  media.warnings.push(...await gpu.exclusive(() => runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images })));
-  media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images }));
+  // Scene lengths are final now (presenter clips are made) — clip-rendering kinds (Blender) need them.
+  const durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
+  media.warnings.push(...await gpu.exclusive(() => runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images, durations })));
+  media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images, durations }));
 
   // Captions (CPU, while the LLM restarts): script words, whisper timing.
   onProgress('Timing captions…');

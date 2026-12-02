@@ -1,0 +1,184 @@
+/**
+ * "blender" visual kind — a cinematic 3D clip rendered headless in Blender
+ * (docs/video-studio-plan.md, Phase 5). Templates, not free-form bpy
+ * (alice-backend/blender/templates/):
+ *   product-hero  an attached product photo → Hunyuan3D model on a lit pedestal,
+ *                 slow orbit (the photo on a card when there is no model)
+ *   logo-3d       the attached logo, traced (logoShape.js) and extruded with a bevel
+ *   text-3d       the headline as 3D type, *highlighted* words in the accent colour
+ *
+ * Phases: cpu → one still frame (the animatic shows the real look, ~2 s);
+ * gpu → the full clip, RGBA PNG sequence → VP9 WebM with alpha, played over
+ * the style's background. Runs in the render queue's exclusive GPU window
+ * (after ComfyUI is freed). Clips and stills are content-hashed by every
+ * input (spec, size, length, colours, model, template source).
+ */
+
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { shell, escRaw, r2 } from '../layouts.js';
+import { resolveStyle, headCss, entrance } from '../styles.js';
+import { SAFE_AREAS } from '../timeline.js';
+import { traceLogo } from './logoShape.js';
+import { inProject, productPhoto, ensureProductModel, availableGb } from './productModel.js';
+import { visibleColor } from './three.js';
+import { runBlender, encodeAlphaWebm, blenderAvailable, RENDER_SCRIPT, TEMPLATE_DIR } from './blenderRun.js';
+
+export const BLENDER_TEMPLATES = ['product-hero', 'logo-3d', 'text-3d'];
+const HDRIS = ['studio', 'city', 'sunset', 'night', 'interior', 'sunrise', 'courtyard', 'forest'];
+const FPS = 30;
+const MAX_TEXT = 48;
+const MIN_FREE_GB = 6; // EEVEE + the clip's frames
+const FONTS = {
+  sans: ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'],
+  serif: ['/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'],
+};
+const SERIF = /playfair|serif|garamond|lora|merriweather|georgia|dm serif|libre baskerville|cormorant/i;
+
+/** Untrusted planner spec → clean spec, or { error }. */
+export function validateBlender(spec, scene = {}) {
+  const template = BLENDER_TEMPLATES.includes(spec?.template) ? spec.template : null;
+  if (!template) return { error: `template must be one of ${BLENDER_TEMPLATES.join(', ')}` };
+  const out = { template, hdri: HDRIS.includes(spec.hdri) ? spec.hdri : 'studio', quality: spec.quality === 'hero' ? 'hero' : 'standard' };
+  if (template === 'product-hero') {
+    if (!/^img\d{1,3}$/.test(String(spec.image ?? ''))) return { error: 'product-hero needs "image": the id of an attached product photo' };
+    out.image = spec.image;
+  }
+  if (template === 'text-3d') {
+    const text = String(spec.text ?? scene.headline ?? '').replace(/[<>\n\r]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!text.replace(/\*/g, '')) return { error: 'text-3d needs text (or a headline)' };
+    out.text = text.length > MAX_TEXT ? text.slice(0, MAX_TEXT).replace(/\s+\S*$/, '') : text;
+  }
+  return { spec: out };
+}
+
+/** Where the clip goes in the scene: the graphics canvas minus the HTML headline (text-3d is its own headline). */
+export function clipBox(scene, spec, canvas = SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated) {
+  const headH = spec.template !== 'text-3d' && scene.headline ? (canvas.width < 1000 ? 150 : 130) : 0;
+  // Even dimensions for the encoder.
+  return { width: canvas.width - (canvas.width % 2), height: (canvas.height - headH) - ((canvas.height - headH) % 2), headH };
+}
+
+let templateHash = null;
+const sourceHash = () => (templateHash ??= createHash('sha1').update(['common.py', 'render.py'].map(f => readFileSync(join(RENDER_SCRIPT, '..', f), 'utf8')).join('')
+  + BLENDER_TEMPLATES.map(t => readFileSync(join(TEMPLATE_DIR, `${t.replace(/-/g, '_')}.py`), 'utf8')).join('')).digest('hex').slice(0, 8));
+
+/** The JSON spec render.py gets (paths absolute), and its cache key. */
+export function renderSpec({ dir, scene, spec, plan, duration, inputs }) {
+  const st = resolveStyle(plan ?? {});
+  const box = clipBox(scene, spec);
+  const frames = Math.max(1, Math.ceil(((duration ?? 6) + 0.3) * FPS));
+  const card = /^#[0-9a-f]{6}$/i.test(st.card.bg ?? '') ? st.card.bg : (st.mode === 'light' ? '#ffffff' : '#1a2130');
+  const colors = { accent: st.palette.accent, text: st.palette.text, card, logo: visibleColor(inputs.logoColor, st) };
+  const font = (SERIF.test(st.font.display) ? FONTS.serif : FONTS.sans).find(existsSync) ?? null;
+  const hero = spec.quality === 'hero';
+  const json = {
+    template: spec.template, width: box.width, height: box.height, fps: FPS, frames,
+    engine: hero ? 'cycles' : 'eevee', samples: hero ? 48 : 32, hdri: spec.hdri, colors,
+    ...(spec.template === 'text-3d' ? { text: spec.text, font } : {}),
+    ...(inputs.shapes ? { shapes: inputs.shapes, aspect: inputs.aspect } : {}),
+    ...(inputs.glb ? { glb: inProject(dir, inputs.glb) } : {}),
+    ...(inputs.photo && !inputs.glb ? { photo: inProject(dir, inputs.photo) } : {}),
+  };
+  const key = createHash('sha1').update(JSON.stringify({ ...json, glb: inputs.glb ?? null, photo: inputs.photo ?? null, src: sourceHash() })).digest('hex').slice(0, 12);
+  return { json, key, frames };
+}
+
+async function inputsFor({ dir, spec, images, phase, onProgress }, deps) {
+  if (spec.template === 'logo-3d') {
+    const logo = images.find(i => i.kind === 'logo');
+    if (!logo) throw new Error('no logo is attached to this video');
+    const t = await (deps.trace ?? traceLogo)(inProject(dir, logo.file));
+    return { shapes: t.shapes, aspect: t.aspect, logoColor: t.color };
+  }
+  if (spec.template === 'product-hero') {
+    if (phase === 'cpu') {
+      const { photo, glb, have } = productPhoto(dir, images, spec.image);
+      return { photo: photo.file, ...(have ? { glb } : {}) };
+    }
+    return ensureProductModel(dir, images, spec.image, { onProgress }, deps);
+  }
+  return {};
+}
+
+/**
+ * @param {object} ctx  registry prepare ctx: { dir, index, scene, spec, images, phase, plan, duration, onProgress }
+ * @param {object} [deps]  injectable for tests: { run, encode, trace, make3d, hunyuan, memGb }
+ */
+export async function prepareBlender(ctx, deps = {}) {
+  const { dir, index, scene, spec, phase, onProgress = () => {} } = ctx;
+  const { run = runBlender, encode = encodeAlphaWebm, memGb = availableGb } = deps;
+  const inputs = await inputsFor({ ...ctx, images: ctx.images ?? [] }, deps);
+  const { json, key, frames } = renderSpec({ ...ctx, inputs });
+  const clip = `assets/blender-${key}.webm`;
+  const still = `assets/blender-${key}-still.png`;
+  const done = (extra = {}) => ({ ...(existsSync(join(dir, still)) ? { still } : {}), ...(existsSync(join(dir, clip)) ? { clip, clipSeconds: r2(frames / FPS) } : {}), ...extra });
+  if (existsSync(join(dir, clip))) return done();
+  const work = join(dir, '.work', `blender-${key}${phase === 'cpu' ? '-still' : ''}`);
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const specFile = join(work, 'spec.json');
+  if (phase === 'cpu') {
+    if (existsSync(join(dir, still))) return done();
+    onProgress(`Scene ${index + 1}: Blender preview frame…`);
+    writeFileSync(specFile, JSON.stringify({ ...json, still: Math.max(1, Math.round(frames * 0.6)) }));
+    await run(specFile, work, { timeoutMs: 120_000 });
+    copyFileSync(join(work, 'still.png'), join(dir, still));
+    return done();
+  }
+  if (memGb() < MIN_FREE_GB) throw new Error(`only ${memGb().toFixed(0)} GB memory free — not enough for a Blender render`);
+  onProgress(`Scene ${index + 1}: rendering the Blender clip (${frames} frames, ${json.engine === 'cycles' ? 'Cycles' : 'EEVEE'})…`);
+  writeFileSync(specFile, JSON.stringify(json));
+  const t0 = Date.now();
+  await run(specFile, work, { timeoutMs: Math.max(180_000, frames * (json.engine === 'cycles' ? 8_000 : 3_000)) });
+  await encode(work, FPS, join(dir, clip));
+  onProgress(`Scene ${index + 1}: Blender clip done in ${Math.round((Date.now() - t0) / 1000)} s`);
+  rmSync(work, { recursive: true, force: true });
+  return done();
+}
+
+// ── build ──────────────────────────────────────────────────────────────
+
+const ASSET = /^assets\/blender-[0-9a-f]{12}(-still\.png|\.webm)$/;
+
+export function buildBlenderHtml(id, scene, spec, info) {
+  const st = info.style ?? resolveStyle({ palette: info.palette });
+  const canvas = info.canvas ?? SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
+  const narrow = canvas.width < 1000;
+  const box = clipBox(scene, spec, canvas);
+  const asset = info.visualAsset ?? {};
+  const dur = info.duration ?? 6;
+  const clip = ASSET.test(asset.clip ?? '') ? asset.clip : null;
+  const still = ASSET.test(asset.still ?? '') ? asset.still : null;
+  const head = box.headH ? `<h1 id="${id}-h">${escRaw(scene.headline.replace(/\*/g, ''))}</h1>` : '';
+  const media = clip
+    ? `<video id="${id}-vid" src="${escRaw(clip)}" muted playsinline data-has-audio="false" data-volume="0" data-start="0" data-duration="${r2(Math.min(dur, asset.clipSeconds ?? dur))}" data-track-index="0"></video>`
+    : still
+      ? `<img id="${id}-still" src="${escRaw(still)}" alt="" />`
+      : `<div id="${id}-ph"><span>3D clip (Blender) — rendered in the full video</span></div>`;
+  const css = `
+  #${id}-h { position: absolute; left: 0; top: 0; margin: 0; ${headCss(st, narrow ? 56 : 68)} max-width: ${canvas.width}px; }
+  #${id}-vid, #${id}-still { position: absolute; left: 0; top: ${box.headH}px; width: ${box.width}px; height: ${box.height}px; object-fit: contain; }
+  #${id}-ph { position: absolute; left: 0; top: ${box.headH}px; width: ${box.width}px; height: ${box.height}px; display: flex; align-items: center; justify-content: center;
+    border: 2px dashed ${st.palette.muted}; border-radius: 18px; box-sizing: border-box; color: ${st.palette.muted}; font-family: "${st.font.body}", sans-serif; font-size: ${narrow ? 22 : 28}px; }`;
+  const script = [
+    box.headH ? entrance(st, `#${id}-h`, 0.15, { distance: 30 }) : '',
+    // The still stands in for motion in the animatic: a slow push.
+    still && !clip ? `  tl.fromTo("#${id}-still", { scale: 1 }, { scale: 1.05, duration: ${r2(Math.max(1, dur))}, ease: "none" }, 0);` : '',
+    !clip && !still ? `  tl.fromTo("#${id}-ph", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.1);` : '',
+  ];
+  return shell(id, canvas, css, `${head}${media}`, script.filter(Boolean).join('\n'), st);
+}
+
+export const blenderKind = {
+  id: 'blender',
+  label: 'Blender 3D clip',
+  phase: 'gpu',
+  phases: ['cpu', 'gpu'],
+  available: () => blenderAvailable(),
+  plannerHint: 'a cinematic, photoreal 3D clip rendered in Blender — slower to make, so use it at most once per video, for a hero moment. The headline shows above it, except text-3d (which IS the headline, in 3D). spec: { "template": "product-hero" (an attached product PHOTO as a 3D model on a lit pedestal) | "logo-3d" (the attached logo extruded in 3D — only if a logo is attached) | "text-3d" (the headline as 3D type; *asterisks* mark accent words), "image"?: id of the attached product photo (product-hero), "hdri"?: "studio" | "city" | "sunset" | "night" | "interior" (lighting mood) }',
+  validate: (spec, scene) => validateBlender(spec, scene),
+  prepare: (ctx) => prepareBlender(ctx),
+  build: (compId, scene, spec, info) => buildBlenderHtml(compId, scene, spec, info),
+};

@@ -18,11 +18,8 @@
  * and gpu (Hunyuan3D, run by the render queue while ComfyUI is stopped).
  */
 
-import { existsSync, readFileSync, copyFileSync, mkdirSync } from 'node:fs';
-import { freemem } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
 import { shell, escRaw, revealTimes } from '../layouts.js';
 import { resolveStyle, headCss, entrance } from '../styles.js';
 import { contrast } from '../themes.js';
@@ -30,6 +27,7 @@ import { SAFE_AREAS } from '../timeline.js';
 import { seedOf } from '../sketch.js';
 import { THREE_TEMPLATES, threeScript } from './threeTemplates.js';
 import { traceLogo } from './logoShape.js';
+import { inProject, productPhoto, ensureProductModel } from './productModel.js';
 
 const VENDOR = fileURLToPath(new URL('../../../../data/vendor/three.hf.min.js', import.meta.url));
 const LABELLED = ['orbit-reveal', 'exploded-view'];
@@ -62,37 +60,12 @@ export function validateThree(spec, scene = {}) {
 
 // ── prepare ────────────────────────────────────────────────────────────
 
-const inProject = (dir, rel) => {
-  const p = resolve(dir, rel);
-  if (!p.startsWith(resolve(dir) + sep)) throw new Error('media path outside the project');
-  return p;
-};
-
-// Hunyuan3D-2.1 shares unified memory with the running LLM. Measured on this
-// box (2026-12-02): MemAvailable fell 42 → 10.4 GB during one run (~32 GB
-// peak, texture stage). Never start it without that plus headroom — the
-// product turns as a photo card instead.
-const MIN_FREE_GB = Number(process.env.HUNYUAN3D_MIN_FREE_GB) || 40;
-/** Available memory in GB (MemAvailable, which counts reclaimable cache; os.freemem() does not). */
-export function availableGb() {
-  try {
-    const kb = Number(/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1]);
-    if (kb) return kb / 1048576;
-  } catch { /* not Linux */ }
-  return freemem() / 1073741824;
-}
-
-const hunyuanReady = async () => {
-  const { CONDA_BIN, HUNYUAN3D_DIR } = await import('../../hunyuan3dWorker.js');
-  return existsSync(CONDA_BIN) && existsSync(join(HUNYUAN3D_DIR, 'generate_3d_asset.py'));
-};
-
 /**
  * @param {object} ctx  { dir, spec, images, phase, onProgress }
- * @param {object} [deps]  injectable for tests: { trace, make3d, hunyuan }
+ * @param {object} [deps]  injectable for tests: { trace, make3d, hunyuan, memGb }
  */
 export async function prepareThree({ dir, spec, images = [], phase, onProgress = () => {} }, deps = {}) {
-  const { trace = traceLogo, make3d, hunyuan = hunyuanReady, memGb = availableGb } = deps;
+  const { trace = traceLogo } = deps;
   if (LOGO.includes(spec.template)) {
     if (phase !== 'cpu') return null;
     const logo = images.find(i => i.kind === 'logo');
@@ -102,28 +75,11 @@ export async function prepareThree({ dir, spec, images = [], phase, onProgress =
     return { shapes: t.shapes, points: t.points, logoColor: t.color, aspect: t.aspect };
   }
   if (spec.template === 'product-turntable') {
-    const photo = images.find(i => i.id === spec.image && i.kind !== 'video');
-    if (!photo) throw new Error(`image ${spec.image} is not attached to this video`);
-    const key = createHash('sha1').update(readFileSync(inProject(dir, photo.file))).digest('hex').slice(0, 12);
-    const glb = `assets/model-${key}.glb`;
-    const have = existsSync(join(dir, glb));
-    if (phase === 'cpu') return { photo: photo.file, ...(have ? { glb } : {}) };
-    if (have) return { photo: photo.file, glb };
-    // Only a real photo makes a usable model (a screenshot or logo becomes a slab) — those stay a card.
-    if (photo.kind !== 'photo') return { photo: photo.file };
-    if (!(await hunyuan())) { onProgress('⚠ Hunyuan3D is not installed — the product turns as a photo card'); return { photo: photo.file }; }
-    const free = memGb();
-    if (free < MIN_FREE_GB) {
-      onProgress(`⚠ only ${free.toFixed(0)} GB memory free (Hunyuan3D needs ${MIN_FREE_GB}) — the product turns as a photo card this time`);
-      return { photo: photo.file };
+    if (phase === 'cpu') {
+      const { photo, glb, have } = productPhoto(dir, images, spec.image);
+      return { photo: photo.file, ...(have ? { glb } : {}) };
     }
-    onProgress('Making a 3D model of the product (Hunyuan3D-2.1, ~3 min)…');
-    const work = join(dir, '.work', `model-${key}`);
-    mkdirSync(work, { recursive: true });
-    const run = make3d ?? (await import('../../hunyuan3dWorker.js')).run3DWorker;
-    await run(inProject(dir, photo.file), work, 'model');
-    copyFileSync(join(work, 'model.glb'), join(dir, glb));
-    return { photo: photo.file, glb };
+    return ensureProductModel(dir, images, spec.image, { onProgress }, deps);
   }
   return null;
 }
@@ -133,7 +89,7 @@ export async function prepareThree({ dir, spec, images = [], phase, onProgress =
 const ASSET = /^assets\/[\w.-]+\.(png|jpe?g|webp|gif|glb)$/;
 
 /** Logo colour that stays visible on the video's background (else the style's text colour). */
-function visibleColor(color, st) {
+export function visibleColor(color, st) {
   if (/^#[0-9a-f]{6}$/i.test(color ?? '') && contrast(color, st.palette.bg) >= 2.2) return color;
   return st.palette.text;
 }
