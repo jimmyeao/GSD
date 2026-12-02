@@ -1,30 +1,17 @@
 /**
  * Animatic / final video player with clickable scene markers and the
- * frame-check notes (Phase 2c critique) placed on their scenes.
+ * frame-check notes (critiquePanel.js) linked to their scenes.
  */
 
 import { el, fmtTime } from './dom.js';
-
-const CHECK_LABEL = { clipped: 'Cut off', overlap: 'Overlap', contrast: 'Contrast', empty: 'Empty', crowded: 'Crowded', offbrand: 'Off-brand' };
-
-function critiqueList(project, seek) {
-  const findings = project.critique?.findings ?? [];
-  const issues = findings.flatMap(f => f.issues.map(i => ({ scene: f.scene, ...i })));
-  if (!issues.length) return el('div', { class: 'vs-muted' }, project.critique ? 'Frame check found nothing to fix.' : 'No frame check yet.');
-  // Confirmed objective problems first; the rest are the model's unverified opinions.
-  issues.sort((a, b) => Number(!!b.confirmed) - Number(!!a.confirmed));
-  return el('ul', { class: 'vs-critique' }, issues.map(i => el('li', { class: i.confirmed ? 'vs-issue' : 'vs-note' },
-    el('button', { class: 'vs-link', onclick: () => seek(i.scene) }, `Scene ${i.scene + 1}`),
-    el('span', { class: 'vs-tag' }, CHECK_LABEL[i.check] ?? i.check),
-    el('span', {}, i.detail),
-    i.confirmed ? null : el('span', { class: 'vs-muted' }, ' (unverified)'))));
-}
+import { renderCritique } from './critiquePanel.js';
 
 /**
  * @param {object} project  GET /projects/:id
+ * @param {{onCritique(scene, index, action) → Promise}} h
  * @returns {HTMLElement}
  */
-export function renderPreview(project) {
+export function renderPreview(project, { onCritique } = {}) {
   const sources = Object.entries(project.media ?? {}); // [['animatic', url], ['final', url]]
   const wrap = el('div', { class: 'vs-preview' });
   if (!sources.length) {
@@ -58,7 +45,10 @@ export function renderPreview(project) {
     project.animaticStale ? el('div', { class: 'vs-banner' }, 'The storyboard was edited after this animatic — rebuild it to see the changes.') : null,
     video, markers,
     el('h4', {}, 'Frame check'),
-    critiqueList(project, seek),
+    renderCritique(project, {
+      seek, onAction: onCritique, canEdit: !project.busy,
+      canFix: project.stage === 'storyboard' && !project.busy,
+    }),
   );
   return wrap;
 }

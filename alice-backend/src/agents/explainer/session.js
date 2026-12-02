@@ -30,7 +30,7 @@ import { layoutTimeline } from './timeline.js';
 import { STYLES, STYLE_IDS } from './styles.js';
 import { reviewEffects, currentEffects } from './effectsReview.js';
 import { migratePlan } from './visuals/index.js';
-import { applyPlanEdit } from './planEdit.js';
+import { picker, recordUsed } from './assetBin.js';
 
 const APPROVE = /^\s*(approve[d]?|go( ahead)?|render( it)?|looks good|lgtm|yes[,.!]?\s*(render|go|do it|approve)?|ship it|perfect|do it|make it|ok(ay)?[,.!]?\s*(go|render)?)\s*[.!]*\s*$/i;
 const RENDER_EDITS = /\b(render|use|keep) (my |the )?(studio |manual )?edits\b|\brender (the )?studio( version)?\b|\brender (it )?as[- ]is\b/i;
@@ -43,14 +43,14 @@ const locks = new Set();
 
 export const isApproval = (text) => APPROVE.test(text);
 
-function load(dir) {
+export function load(dir) {
   const f = join(dir, 'state.json');
   if (!existsSync(f)) return null;
   const state = JSON.parse(readFileSync(f, 'utf8'));
   if (state?.plan) migratePlan(state.plan);
   return state;
 }
-function save(dir, state) {
+export function save(dir, state) {
   writeFileSync(join(dir, 'state.json'), JSON.stringify(state, null, 2));
 }
 
@@ -59,7 +59,7 @@ export function compositionMtime(dir) {
   const files = [join(dir, 'index.html'), ...readdirSync(join(dir, 'compositions')).filter(f => f.endsWith('.html')).map(f => join(dir, 'compositions', f))];
   return Math.max(0, ...files.filter(existsSync).map(f => statSync(f).mtimeMs));
 }
-const hasStudioEdits = (dir, state) => !!state.handEdited || (state.composedAt && compositionMtime(dir) > state.composedAt + 2000);
+export const hasStudioEdits = (dir, state) => !!state.handEdited || (state.composedAt && compositionMtime(dir) > state.composedAt + 2000);
 
 /** Chat commands — these must never be mistaken for a new video brief. */
 const isCommand = (m) => OPEN_STUDIO.test(m) || RENDER_EDITS.test(m) || APPROVE.test(m) || !!parseStudioPrompt(m);
@@ -277,7 +277,11 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
       const withPresenter = state.plan.scenes.some(s => s.type === 'presenter');
       ui.say(`Approved — rendering the full video now (${withPresenter ? 'presenter clips take ~6 min each, so roughly 10-25 minutes' : 'about 4-6 minutes'}).\n\n`);
       try {
-        const out = await produceVideo(dir, structuredClone(state.plan), state.ctx, { voice: state.opts.voice, seed: state.seed, creative: state.opts.creative }, progress);
+        const out = await produceVideo(dir, structuredClone(state.plan), state.ctx, {
+          voice: state.opts.voice, seed: state.seed, creative: state.opts.creative,
+          pick: picker(state.assetBin, state.plan, dir), userId: ui.userId, convId: Number(convId),
+        }, progress);
+        recordUsed(state.assetBin ??= {}, state.plan, out.assets, { voice: out.voice, engine: out.engine });
         state.stage = 'done';
         state.renders += 1;
         state.portraitFile = out.portraitFile;
@@ -316,14 +320,15 @@ function studioLine(projectId, ui) {
   } catch { return ''; }
 }
 
-async function showStoryboard(dir, state, ui, progress) {
-  const anim = await makeAnimatic(dir, state.plan, state.ctx, { voice: state.opts.voice, portraitFile: state.portraitFile }, progress);
+export async function showStoryboard(dir, state, ui, progress) {
+  const anim = await makeAnimatic(dir, state.plan, state.ctx, { voice: state.opts.voice, portraitFile: state.portraitFile, pick: picker(state.assetBin, state.plan, dir) }, progress);
+  recordUsed(state.assetBin ??= {}, state.plan, anim.assets, { voice: anim.voice, engine: anim.engine });
   state.stage = 'storyboard';
   state.slots = anim.slots; // scene markers for the Studio page player
   state.animaticStale = false;
   save(dir, state);
   const url = await ui.saveVideo(anim.file, `Storyboard: ${state.plan.title}`);
-  ui.say(`${storyboardMarkdown(state.plan, anim.slots, state.ctx)}\n\n**Animatic** (draft: real voiceover and layouts${state.plan.presenter && !state.portraitFile ? '; presenter shown as a placeholder' : ''}; AI backgrounds not generated yet):\n\n<video controls width="640" src="${url}"></video>\n\nReply **approve** to render the full video, or tell me what to change.`);
+  ui.say(`${storyboardMarkdown(state.plan, anim.slots, state.ctx)}\n\n**Animatic** (draft: real voiceover and layouts${state.plan.presenter && !state.portraitFile ? '; presenter shown as a placeholder' : ''}; AI backgrounds only where already generated):\n\n<video controls width="640" src="${url}"></video>\n\nReply **approve** to render the full video, or tell me what to change.`);
   // Frame check of the animatic (advisory notes; posted after the storyboard so it isn't held up).
   if (critiqueMode() !== 'off') {
     const crit = await critiqueVideo(anim.file, state.plan, anim.slots, { dir, palette: resolveStyle(state.plan).palette, budgetMs: 150_000, onProgress: progress });
@@ -334,11 +339,9 @@ async function showStoryboard(dir, state, ui, progress) {
   }
 }
 
-// ── Video Studio page (routes/video.js) ─────────────────────────────────
-// The page is another view over the same session: same state.json, same
-// lock, same storyboard/animatic code as the chat turns above.
+// ── Shared with the Video Studio page (projectOps.js) ───────────────────
 
-const checkConv = (convId) => {
+export const checkConv = (convId) => {
   if (!/^\d{1,12}$/.test(String(convId))) throw new Error('invalid conversation id');
   return `conv-${convId}`;
 };
@@ -346,26 +349,11 @@ const checkConv = (convId) => {
 /** Is a chat turn or page action running for this project? */
 export const isBusy = (convId) => locks.has(checkConv(convId));
 
-/** Read-only view of a project (null when the conversation has none). Never creates files. */
-export function readProject(convId) {
-  const id = checkConv(convId);
-  const dir = join(EXPLAINERS_DIR, id);
-  if (!existsSync(join(dir, 'state.json'))) return null;
-  const state = load(dir);
-  const has = (f) => existsSync(join(dir, f));
-  const o = state.opts ?? {};
-  return {
-    convId: Number(convId), projectId: id, stage: state.stage, busy: locks.has(id),
-    title: state.plan?.title ?? String(state.brief ?? '').slice(0, 80), brief: state.brief ?? '',
-    plan: state.plan ?? null, slots: state.slots ?? null, critique: state.critique ?? null,
-    animaticStale: !!state.animaticStale, handEdited: !!state.handEdited,
-    opts: { format: o.format, presenter: !!o.presenter, creative: !!o.creative, targetSeconds: o.targetSeconds, voice: o.voice ?? null },
-    files: { animatic: has('animatic.mp4'), final: has('out.mp4') },
-    updatedAt: statSync(join(dir, 'state.json')).mtimeMs,
-  };
-}
-
-async function withProjectLock(convId, fn) {
+/**
+ * Run fn(dir, state) holding the conversation's session lock (the same one
+ * chat turns take). @throws Error with code BUSY / NOT_FOUND
+ */
+export async function withProjectLock(convId, fn) {
   const id = checkConv(convId);
   if (locks.has(id)) { const e = new Error('this video is busy with another step'); e.code = 'BUSY'; throw e; }
   locks.add(id);
@@ -377,37 +365,4 @@ async function withProjectLock(convId, fn) {
   } finally {
     locks.delete(id);
   }
-}
-
-const wrongStage = (stage) => Object.assign(new Error(`the storyboard can only be edited before the full render (stage: ${stage})`), { code: 'STAGE' });
-
-/**
- * Apply a storyboard edit (planEdit.applyPlanEdit). The animatic is marked
- * stale; rebuildStoryboard() renders a fresh one.
- * @throws PlanEditError (invalid patch) | Error with code BUSY / NOT_FOUND / STAGE
- */
-export async function updateProjectPlan(convId, patch) {
-  return withProjectLock(convId, async (dir, state) => {
-    if (state.stage !== 'storyboard') throw wrongStage(state.stage);
-    state.plan = applyPlanEdit(state.plan, patch);
-    state.animaticStale = true;
-    save(dir, state);
-    return readProjectUnlocked(convId);
-  });
-}
-
-/** Rebuild the draft animatic from the current plan (ui as for handleExplainerTurn). */
-export async function rebuildStoryboard(convId, ui) {
-  return withProjectLock(convId, async (dir, state) => {
-    if (state.stage !== 'storyboard') throw wrongStage(state.stage);
-    assertRuntime();
-    projectDir(checkConv(convId)); // refresh gsap/fonts in the project
-    await showStoryboard(dir, state, ui, (m) => ui.progress(m));
-  });
-}
-
-// readProject() reports busy=true while the caller holds the lock; report the state after the edit instead.
-function readProjectUnlocked(convId) {
-  const view = readProject(convId);
-  return view && { ...view, busy: false };
 }

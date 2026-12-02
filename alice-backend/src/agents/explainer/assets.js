@@ -41,7 +41,7 @@ const MAX_CLIP_SECONDS = 12;
 // Krea 2 happily renders fake UI, gibberish text and real brand logos when a
 // prompt mentions dashboards/apps — fatal behind on-screen text. Backgrounds
 // are atmosphere only.
-const BACKGROUND_SUFFIX = ', atmospheric background photograph, soft focus, shallow depth of field, no text, no letters, no numbers, no logos, no user interface, no screens';
+export const BACKGROUND_SUFFIX = ', atmospheric background photograph, soft focus, shallow depth of field, no text, no letters, no numbers, no logos, no user interface, no screens';
 const PRESENTER_SOUNDS = 'Clear, warm, confident voice, moderate volume, close to the microphone. Quiet room tone.';
 
 /** Kokoro voice for the presenter/narrator when the caller didn't pick one. */
@@ -65,9 +65,11 @@ export function presenterVisual(description) {
 }
 
 export const assetKey = (...parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 12);
+/** Where a narrated scene's generated background is cached (by prompt). */
+export const backgroundFile = (imagePrompt) => `assets/bg-${assetKey(`${imagePrompt}${BACKGROUND_SUFFIX}`)}.png`;
 const dataUrl = (buf, mime) => `data:${mime};base64,${buf.toString('base64')}`;
 
-async function fetchComfyOutput(endpoint, out) {
+export async function fetchComfyOutput(endpoint, out) {
   const url = `${endpoint}/view?filename=${encodeURIComponent(out.filename)}&subfolder=${encodeURIComponent(out.subfolder ?? '')}&type=${encodeURIComponent(out.type ?? 'output')}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`ComfyUI /view ${res.status} for ${out.filename}`);
@@ -84,7 +86,7 @@ function dropCache(kind, filename) {
  * attached-media wiring. Returns per-scene assets:
  *   { ttsFile, ttsDur, voiceFile?, voiceDur?, clipSeconds?, mediaFile? }
  */
-export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced } = {}) {
+export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null } = {}) {
   const chosen = voice || pickVoice(plan.presenter);
   // One engine per video (never a mix of voices): VoxCPM2 on the laptop GPU
   // when it's reachable and has this voice cloned, else Kokoro.
@@ -109,8 +111,10 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
       if (scene.type === 'presenter') a.presenterSpoken = applyPronunciations(scene.speech, presenterLex);
       // Kokoro keys stay as before, so existing projects keep their cache.
       const key = engine === 'kokoro' ? assetKey(chosen, a.spoken) : assetKey(engine, chosen, a.spoken);
-      const rel = `assets/tts-${key}.wav`;
-      if (!existsSync(join(dir, rel))) {
+      // A take picked in the Studio asset bin (same line, voice and engine) wins.
+      const picked = pick('voice', i, { voice: chosen, engine });
+      const rel = picked ?? `assets/tts-${key}.wav`;
+      if (!picked && !existsSync(join(dir, rel))) {
         // VoxCPM2 varies take to take; lines with a lexicon word are checked by ear-proxy.
         const checks = engine === 'voxcpm' ? wordsToCheck(scene.speech, lexicon) : [];
         // Re-takes cycle through the lexicon's alternative respellings.
@@ -133,7 +137,7 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
   } catch (err) {
     if (engine !== 'voxcpm') throw err;
     onProgress(`⚠ VoxCPM2 failed (${err.message}) — re-recording every line with Kokoro so the voice stays consistent`);
-    return voicePhase(dir, plan, { voice, images, onProgress, engine: 'kokoro' });
+    return voicePhase(dir, plan, { voice, images, onProgress, engine: 'kokoro', pick });
   } finally {
     // Free the laptop GPU before any ComfyUI work (presenter clips run there).
     if (engine === 'voxcpm') await voxcpmUnload();
@@ -207,7 +211,7 @@ async function cached(dir, rel, make) {
  * (clipFile/clipDur). Returns the scene indexes that failed, so the caller
  * can retry them elsewhere (e.g. a remote worker went away mid-batch).
  */
-export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, workerName = 'local', portraitFile, voiceRefFile, seed, onProgress = () => {}, only }) {
+export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, workerName = 'local', portraitFile, voiceRefFile, seed, onProgress = () => {}, only, pick = () => null }) {
   const failed = [];
   const portrait = { name: `portrait-${seed}.png`, dataUrl: dataUrl(readFileSync(join(dir, portraitFile)), 'image/png') };
   const voiceRef = { name: `voiceref-${seed}.wav`, dataUrl: dataUrl(readFileSync(join(dir, voiceRefFile)), 'audio/wav') };
@@ -216,6 +220,13 @@ export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, worker
   for (const [k, i] of live.entries()) {
     const scene = plan.scenes[i];
     // Same cache key on every worker: a clip is a clip, wherever it was made.
+    const picked = pick('presenter', i);
+    if (picked) {
+      onProgress(`Presenter clip ${k + 1}/${live.length} (your picked take)`);
+      assets[i].clipFile = picked;
+      assets[i].clipDur = await probeDuration(join(dir, picked));
+      continue;
+    }
     const rel = `assets/presenter-${assetKey(assets[i].presenterSpoken, plan.presenter.description, assets[i].clipSeconds, seed, voiceRefFile)}.mp4`;
     onProgress(existsSync(join(dir, rel)) ? `Presenter clip ${k + 1}/${live.length} (unchanged, reused)` : `Presenter clip ${k + 1}/${live.length} (${assets[i].clipSeconds}s) on ${workerName}…`);
     try {
@@ -254,7 +265,7 @@ export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, worker
  * @param {boolean} presenters  also make presenter clips here (local GPU)
  * @returns {{musicFile?: string, portraitFile?: string, warnings: string[]}}
  */
-export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = async () => {}, voiceRefFile, musicSeconds, seed, onProgress = () => {}, presenters = true, onPortrait = () => {} }) {
+export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = async () => {}, voiceRefFile, musicSeconds, seed, onProgress = () => {}, presenters = true, onPortrait = () => {}, pick = () => null }) {
   const warnings = [];
   const warn = (msg) => { warnings.push(msg); onProgress(`⚠ ${msg}`); };
   const presenterIdx = () => plan.scenes.map((s, i) => (s.type === 'presenter' ? i : -1)).filter(i => i >= 0);
@@ -275,10 +286,12 @@ export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = as
   }
   const backgrounds = plan.scenes.map((s, i) => (s.type === 'narrated' && s.image_prompt && !assets[i].mediaFile ? i : -1)).filter(i => i >= 0);
   for (const [k, i] of backgrounds.entries()) {
+    const picked = pick('background', i);
+    if (picked) { assets[i].imageFile = picked; continue; }
     onProgress(`Background image ${k + 1}/${backgrounds.length}…`);
     try {
       const prompt = `${plan.scenes[i].image_prompt}${BACKGROUND_SUFFIX}`;
-      assets[i].imageFile = await cached(dir, `assets/bg-${assetKey(prompt)}.png`, () => make(async () =>
+      assets[i].imageFile = await cached(dir, backgroundFile(plan.scenes[i].image_prompt), () => make(async () =>
         fetchComfyOutput(endpoint, await generateImage(endpoint, prompt, '', 600_000, 'krea2', 'landscape'))));
     } catch (err) {
       warn(`image for scene ${i + 1} failed (${err.message}) — using a gradient`);
@@ -288,7 +301,7 @@ export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = as
   // ── LTX-2.3 ID-LoRA presenter clips, when they're made locally ───────
   if (presenters && portraitFile) {
     await ensureLocal();
-    const failed = await presenterPhase(dir, plan, assets, { endpoint, portraitFile, voiceRefFile, seed, onProgress });
+    const failed = await presenterPhase(dir, plan, assets, { endpoint, portraitFile, voiceRefFile, seed, onProgress, pick });
     for (const i of failed) { warn(`presenter clip for scene ${i + 1} failed — narrating it instead`); demote(plan, assets, i); }
   }
 

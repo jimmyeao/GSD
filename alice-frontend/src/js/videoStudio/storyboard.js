@@ -1,11 +1,13 @@
 /**
  * Storyboard editor: one card per scene (script, on-screen text, layout,
- * visual kind incl. the diagram editor), reorder / drop middle scenes.
+ * visual kind incl. the diagram editor, which media-library image it shows),
+ * drag / arrow reorder and drop middle scenes, and each scene's asset bin.
  * Edits collect into one patch for PATCH /projects/:id/plan, which the
  * backend validates with the planner's limits (planEdit.js).
  */
 
 import { el, lines, fmtTime } from './dom.js';
+import { renderAssetBin } from './assetBin.js';
 
 const LAYOUTS = { bullets: 'Bullets', steps: 'Steps', stat: 'Big number', compare: 'Before / after', statement: 'Statement', showcase: 'Screenshot' };
 const MAX_SPEECH_WORDS = 28;
@@ -22,17 +24,26 @@ const textToEdges = (text) => lines(text).map(l => {
   return to ? { from, to, ...(label ? { label } : {}) } : null;
 }).filter(Boolean);
 
+/** Mirror of planEdit's rule for a changed `media`, so the card shows what the save will do. */
+function applyMediaRule(s, e) {
+  if ((e.media ?? '') === (s.media ?? '')) return e;
+  if (e.media) return { ...e, image_prompt: '', layout: ['showcase', 'bullets'].includes(e.layout) ? e.layout : 'showcase', visual: { kind: 'layout', spec: {} } };
+  return { ...e, layout: e.layout === 'showcase' ? 'bullets' : e.layout };
+}
+
 function field(label, input, hint) {
   return el('label', { class: 'vs-field' }, el('span', { class: 'vs-field-label' }, label), input, hint ? el('span', { class: 'vs-hint' }, hint) : null);
 }
 
 /**
  * @param {object} project  GET /projects/:id
- * @param {{onSave: (patch) => Promise<void>}} handlers
+ * @param {{onSave: (patch) => Promise<void>, assets: {regenerate, pick, upload}}} handlers
  */
-export function renderStoryboard(project, { onSave }) {
+export function renderStoryboard(project, { onSave, assets }) {
   const plan = project.plan;
   const editable = project.stage === 'storyboard' && !project.busy;
+  const assetsChangeable = ['storyboard', 'done'].includes(project.stage) && !project.busy;
+  const library = (project.images ?? []).filter(m => m.kind !== 'logo');
   let order = plan.scenes.map((_, i) => i);
   const edits = {}; // original scene index → field edits
   const dirty = () => { saveBtn.disabled = !editable; status.textContent = editable ? 'Unsaved changes' : ''; };
@@ -50,9 +61,12 @@ export function renderStoryboard(project, { onSave }) {
     try { await onSave(patch); } catch (err) { saveBtn.disabled = false; status.textContent = err.message; }
   });
 
+  let dragFrom = null;
+  const isDirty = () => Object.keys(edits).length > 0 || order.some((v, k) => v !== k);
+
   function sceneCard(i, pos) {
     const s = plan.scenes[i];
-    const e = { ...s, ...(edits[i] ?? {}) };
+    const e = applyMediaRule(s, { ...s, ...(edits[i] ?? {}) });
     const bookend = s.type === 'title' || s.type === 'outro';
     const slot = project.slots?.[i];
     const body = el('div', { class: 'vs-scene-body' });
@@ -69,8 +83,27 @@ export function renderStoryboard(project, { onSave }) {
     headline.addEventListener('input', () => set(i, 'headline', headline.value));
     body.append(field('Headline', headline, 'wrap a word in *asterisks* to highlight it'));
 
+    if (s.type === 'narrated' && library.length) {
+      // Each image can be shown in one scene only.
+      const taken = new Set(order.filter(k => k !== i).map(k => (edits[k] && 'media' in edits[k] ? edits[k].media : plan.scenes[k].media)).filter(Boolean));
+      const shows = el('select', { class: 'vs-input', disabled: ro },
+        el('option', { value: '', selected: !e.media }, 'No image (AI background or plain)'),
+        library.map(m => el('option', { value: m.id, selected: e.media === m.id, disabled: taken.has(m.id) }, `${m.name} — ${m.kind}${taken.has(m.id) ? ' (used in another scene)' : ''}`)));
+      shows.addEventListener('change', () => {
+        const ed = (edits[i] ??= {});
+        ed.media = shows.value;
+        // The backend picks the layout for a newly shown image (as the planner does).
+        for (const k of ['layout', 'visual', 'image_prompt']) delete ed[k];
+        dirty();
+        rerender();
+      });
+      const shown = library.find(m => m.id === e.media);
+      body.append(field('Shows', shows, shown ? null : 'pick a screenshot / photo from this video\'s media'));
+      if (shown?.url) body.append(el('img', { class: 'vs-scene-media', src: shown.url, alt: shown.name, loading: 'lazy' }));
+    }
+
     const visualKind = e.visual?.kind ?? 'layout';
-    if (!bookend && !s.media) {
+    if (!bookend && !e.media) {
       const kind = el('select', { class: 'vs-input', disabled: ro },
         el('option', { value: 'layout', selected: visualKind === 'layout' }, 'Standard layout'),
         el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'));
@@ -96,7 +129,7 @@ export function renderStoryboard(project, { onSave }) {
         field('Arrows', edges, 'one per line: Box A -> Box B : optional label (empty = connect in order)'));
     } else if (!bookend) {
       const layout = el('select', { class: 'vs-input', disabled: ro },
-        Object.entries(LAYOUTS).filter(([k]) => k !== 'showcase' || s.media).map(([k, v]) => el('option', { value: k, selected: e.layout === k }, v)));
+        Object.entries(LAYOUTS).filter(([k]) => (e.media ? ['showcase', 'bullets'].includes(k) : k !== 'showcase')).map(([k, v]) => el('option', { value: k, selected: e.layout === k }, v)));
       layout.addEventListener('change', () => { set(i, 'layout', layout.value); rerender(); });
       body.append(field('Layout', layout));
       if (e.layout === 'steps') {
@@ -127,11 +160,13 @@ export function renderStoryboard(project, { onSave }) {
       bullets.addEventListener('input', () => set(i, 'bullets', lines(bullets.value)));
       body.append(field(bookend ? (s.type === 'outro' ? 'Button text / subline (one per line)' : 'Subtitle') : 'Bullets (one per line)', bullets, bookend ? null : 'up to 3, a few words each'));
     }
-    if (s.type === 'narrated' && !s.media) {
+    if (s.type === 'narrated' && !e.media) {
       const img = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: e.image_prompt ?? '' });
       img.addEventListener('input', () => set(i, 'image_prompt', img.value));
       body.append(field('AI background', img, 'generated in the full render'));
     }
+    // Asset bin: what's saved on the server (unsaved text edits start a new bin when saved).
+    if (assets) body.append(renderAssetBin(project, i, { ...assets, canChange: assetsChangeable, dirty: isDirty }) ?? '');
 
     const middle = pos > 0 && pos < order.length - 1;
     const move = (d) => { const j = pos + d; if (j < 1 || j > order.length - 2) return; [order[pos], order[j]] = [order[j], order[pos]]; dirty(); rerender(); };
@@ -139,15 +174,35 @@ export function renderStoryboard(project, { onSave }) {
       middle && editable ? el('button', { class: 'vs-icon', title: 'Move up', onclick: () => move(-1), disabled: pos <= 1 }, '↑') : null,
       middle && editable ? el('button', { class: 'vs-icon', title: 'Move down', onclick: () => move(1), disabled: pos >= order.length - 2 }, '↓') : null,
       middle && editable ? el('button', { class: 'vs-icon', title: 'Remove scene', onclick: () => { order.splice(pos, 1); dirty(); rerender(); } }, '✕') : null);
-    return el('section', { class: `vs-scene vs-scene-${s.type}` },
+    const card = el('section', { class: `vs-scene vs-scene-${s.type}` },
       el('header', { class: 'vs-scene-head' },
+        middle && editable ? el('span', { class: 'vs-grip', title: 'Drag to reorder', draggable: 'true' }, '⠿') : null,
         el('span', { class: 'vs-scene-num' }, String(pos + 1)),
         el('span', { class: 'vs-tag' }, s.type),
         slot ? el('span', { class: 'vs-muted' }, `${fmtTime(slot.start)} · ${slot.duration.toFixed(1)}s`) : null,
-        s.media ? el('span', { class: 'vs-tag' }, 'screenshot') : null,
+        e.media ? el('span', { class: 'vs-tag' }, 'image') : null,
         e.visual?.rejected ? el('span', { class: 'vs-warn', title: e.visual.rejected }, 'visual fell back') : null,
         tools),
       body);
+    if (middle && editable) {
+      // Drag by the grip; drop anywhere on another middle card.
+      const grip = card.querySelector('.vs-grip');
+      grip.addEventListener('dragstart', (ev) => { dragFrom = pos; ev.dataTransfer?.setData('text/plain', String(pos)); card.classList.add('vs-dragging'); });
+      grip.addEventListener('dragend', () => { dragFrom = null; card.classList.remove('vs-dragging'); });
+      card.addEventListener('dragover', (ev) => { if (dragFrom !== null && dragFrom !== pos) { ev.preventDefault(); card.classList.add('vs-drop'); } });
+      card.addEventListener('dragleave', () => card.classList.remove('vs-drop'));
+      card.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        card.classList.remove('vs-drop');
+        if (dragFrom === null || dragFrom === pos) return;
+        const [moved] = order.splice(dragFrom, 1);
+        order.splice(pos, 0, moved);
+        dragFrom = null;
+        dirty();
+        rerender();
+      });
+    }
+    return card;
   }
 
   function rerender() {

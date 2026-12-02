@@ -1,18 +1,21 @@
 /**
  * Video Studio view (header "Video" button) — docs/video-studio-plan.md, Phase 3.
  * A richer view over the explainer chat sessions: the project list, and per
- * project the preview + frame check, the storyboard editor, the style picker
- * and the actions (rebuild animatic, revise, render, open HyperFrames Studio).
+ * project the preview + frame check (fix / ignore), the media library, the
+ * storyboard editor with per-scene asset bins, the style picker, the render
+ * queue panel and the actions (rebuild animatic, revise, render, duplicate,
+ * open HyperFrames Studio).
  * Long steps run on the server; their progress arrives over Socket.IO
  * (`videoProgress` / `videoDone`) to every open tab.
  */
 
-import { el, clear, errorText, STAGES } from './dom.js';
+import { el, clear, errorText, STAGES, readImages, filePicker } from './dom.js';
 import { videoApi } from './api.js';
 import { renderProjectList } from './projectList.js';
 import { renderPreview } from './previewPlayer.js';
 import { renderStoryboard } from './storyboard.js';
 import { renderStylePicker } from './stylePicker.js';
+import { renderQueuePanel } from './renderPanel.js';
 
 const LOG_LINES = 200;
 
@@ -48,6 +51,7 @@ export class VideoStudio {
         if (created) this.logs.set(id, ['> Starting — researching the brief…\n']);
         this.open(id);
       },
+      onChanged: (id) => (id ? this.open(id) : this.showList()),
     });
   }
 
@@ -77,16 +81,55 @@ export class VideoStudio {
       el('div', { class: 'spacer' }), this._actions(p));
     const tabs = el('div', { class: 'vs-tabs' }, [['storyboard', 'Storyboard'], ['style', 'Style']].map(([k, label]) =>
       el('button', { class: `vs-tab${this.tab === k ? ' active' : ''}`, onclick: () => { this.tab = k; this._render(); } }, label)));
-    const edit = async (patch) => {
-      this.project = await videoApi.editPlan(p.convId, patch).catch((err) => { throw new Error(errorText(err)); });
+    // Calls that return the updated project re-render in place; background steps (202) log and reload.
+    const update = async (call) => {
+      this.project = await call.catch((err) => { throw new Error(errorText(err)); });
       this._render();
     };
+    const step = async (call, note) => {
+      await call.catch((err) => { throw new Error(errorText(err)); });
+      this._progress(p.convId, `> ${note}…\n`);
+      await this.open(p.convId);
+    };
+    const edit = (patch) => update(videoApi.editPlan(p.convId, patch));
+    const assets = {
+      regenerate: (i, kind) => step(videoApi.regenerate(p.convId, i, kind), `Regenerating scene ${i + 1}'s ${kind}`),
+      pick: (i, kind, file) => update(videoApi.pick(p.convId, i, kind, file)),
+      upload: (i, image) => update(videoApi.uploadBackground(p.convId, i, image)),
+    };
+    const onCritique = (scene, index, action) => (action === 'fix'
+      ? step(videoApi.critique(p.convId, scene, index, action), `Fixing the frame-check note on scene ${scene + 1}`)
+      : update(videoApi.critique(p.convId, scene, index, action)));
     const pane = !p.plan
       ? el('div', { class: 'vs-muted' }, 'No storyboard yet — answer the questions in the Revise box (or in the chat).')
-      : this.tab === 'style' ? renderStylePicker(p, { onApply: edit }) : renderStoryboard(p, { onSave: edit });
+      : this.tab === 'style' ? renderStylePicker(p, { onApply: edit }) : renderStoryboard(p, { onSave: edit, assets });
+    const queue = p.stage === 'rendering' || p.busy ? renderQueuePanel(p, { onCancelled: () => this.open(p.convId) }) : null;
     clear(this.root).append(top, el('div', { class: 'vs-body' },
-      el('div', { class: 'vs-left' }, renderPreview(p), this._revise(p), this._logPanel()),
+      el('div', { class: 'vs-left' }, queue, renderPreview(p, { onCritique }), this._mediaPanel(p, step), this._revise(p), this._logPanel()),
       el('div', { class: 'vs-right' }, tabs, pane)));
+  }
+
+  /** The video's media library (attached / captured images) + upload more. */
+  _mediaPanel(p, step) {
+    const images = (p.images ?? []).filter(m => m.url);
+    const status = el('span', { class: 'vs-status' });
+    const input = filePicker(async (files) => {
+      status.textContent = 'Reading…';
+      try {
+        const list = await readImages(files);
+        status.textContent = '';
+        await step(videoApi.addImages(p.convId, list), `Adding ${list.length} image(s) to the media library`);
+      } catch (err) { status.textContent = errorText(err); }
+    }, { multiple: true });
+    const canAdd = !p.busy && p.stage !== 'rendering' && p.stage !== 'new';
+    return el('details', { class: 'vs-media', open: images.length > 0 && images.length <= 8 },
+      el('summary', {}, `Media library (${images.length})`),
+      el('div', { class: 'vs-media-grid' }, images.map(m => el('figure', { class: 'vs-media-item', title: m.description || m.name },
+        el('img', { src: m.url, alt: m.name, loading: 'lazy' }),
+        el('figcaption', {}, `${m.id} · ${m.kind}`)))),
+      el('div', { class: 'vs-row' }, input,
+        el('button', { class: 'vs-btn', disabled: !canAdd, onclick: () => input.click(), title: 'PNG, JPEG, WebP or GIF — up to 8 at a time, 7 MB together' }, 'Add images…'),
+        el('span', { class: 'vs-hint' }, 'then pick one under a scene\'s "Shows", or ask in Revise'), status));
   }
 
   _actions(p) {
@@ -109,6 +152,15 @@ export class VideoStudio {
           try { await videoApi.render(p.convId); this._progress(p.convId, '> Full render started…\n'); await this.open(p.convId); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
         },
       }, 'Render video'));
+    }
+    if (p.plan) {
+      out.push(el('button', {
+        class: 'vs-btn', disabled: p.busy, title: 'Copy the storyboard and media into a new video (for variants)',
+        onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          try { const copy = await videoApi.duplicate(p.convId); await this.open(copy.convId); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
+        },
+      }, 'Duplicate'));
     }
     if (p.stage === 'done') {
       out.push(el('button', {

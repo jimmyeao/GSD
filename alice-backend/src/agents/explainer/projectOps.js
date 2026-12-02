@@ -1,0 +1,209 @@
+/**
+ * Video Studio page operations (routes/video.js, docs/video-studio-plan.md
+ * Phase 3). The page is another view over the chat's explainer session:
+ * same state.json, same lock (session.withProjectLock), same storyboard /
+ * animatic code — so the chat and the page can't disagree.
+ *
+ * Errors carry a code the route maps to a status: BUSY / NOT_FOUND / STAGE,
+ * or are PlanEditError / AssetBinError / RegenerateError (bad input → 400).
+ */
+
+import { existsSync, statSync, cpSync, renameSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { load, save, isBusy, checkConv, withProjectLock, showStoryboard, hasStudioEdits } from './session.js';
+import { EXPLAINERS_DIR, projectDir, addImages, validateImages } from './pipeline.js';
+import { assertRuntime } from './hyperframesCli.js';
+import { applyPlanEdit, PlanEditError } from './planEdit.js';
+import { sceneBins, addVersion, setPick, picker, binKeys, BIN_KINDS, AssetBinError } from './assetBin.js';
+import { regenerateAsset, uploadBackground, regenerable } from './regenerate.js';
+import { videoQueue } from '../../services/videoQueue.js';
+
+export { isBusy };
+
+const stageError = (msg) => Object.assign(new Error(msg), { code: 'STAGE' });
+const mediaLibrary = (state) => (state.ctx?.images ?? []).map(({ id, name, kind, description, file, poster }) => ({ id, name, kind, description, file: kind === 'video' ? poster : file }));
+
+/** Read-only view of a project (null when the conversation has none). Never creates files. */
+export function readProject(convId) {
+  const id = checkConv(convId);
+  const dir = join(EXPLAINERS_DIR, id);
+  if (!existsSync(join(dir, 'state.json'))) return null;
+  const state = load(dir);
+  const has = (f) => existsSync(join(dir, f));
+  const o = state.opts ?? {};
+  const plan = state.plan ?? null;
+  return {
+    convId: Number(convId), projectId: id, stage: state.stage, busy: isBusy(convId),
+    title: plan?.title ?? String(state.brief ?? '').slice(0, 80), brief: state.brief ?? '',
+    plan, slots: state.slots ?? null, critique: state.critique ?? null,
+    animaticStale: !!state.animaticStale, handEdited: !!state.handEdited, duplicatedFrom: state.duplicatedFrom ?? null,
+    opts: { format: o.format, presenter: !!o.presenter, creative: !!o.creative, targetSeconds: o.targetSeconds, voice: o.voice ?? null },
+    files: { animatic: has('animatic.mp4'), final: has('out.mp4') },
+    images: mediaLibrary(state),
+    bins: plan ? sceneBins(state.assetBin, plan, dir, o.voice) : [],
+    regenerable: plan ? plan.scenes.map((_, i) => regenerable(plan, i, { portraitFile: state.portraitFile })) : [],
+    updatedAt: statSync(join(dir, 'state.json')).mtimeMs,
+  };
+}
+
+// readProject() reports busy=true while the caller holds the lock; report the state after the change instead.
+const view = (convId) => { const v = readProject(convId); return v && { ...v, busy: false }; };
+
+/**
+ * Asset-bin changes apply to the next render. On a finished video they
+ * reopen the storyboard (like a chat revision) — unless that would throw
+ * away hand edits made in HyperFrames Studio.
+ */
+function reopenForAssets(dir, state) {
+  if (state.stage === 'storyboard') return;
+  if (state.stage !== 'done') throw stageError(`media can be changed at the storyboard or after the render (this video is: ${state.stage})`);
+  if (hasStudioEdits(dir, state)) throw stageError('this video has hand edits from HyperFrames Studio — a re-render would replace them. Ask in the chat ("…anyway") if you want to lose them.');
+  state.stage = 'storyboard';
+}
+
+/**
+ * Apply a storyboard edit (planEdit.applyPlanEdit). The animatic is marked
+ * stale; rebuildStoryboard() renders a fresh one.
+ */
+export async function updateProjectPlan(convId, patch) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage !== 'storyboard') throw stageError(`the storyboard can only be edited before the full render (stage: ${state.stage})`);
+    state.plan = applyPlanEdit(state.plan, patch, { media: state.ctx?.images ?? [] });
+    state.animaticStale = true;
+    save(dir, state);
+    return view(convId);
+  });
+}
+
+/** Rebuild the draft animatic from the current plan (ui as for handleExplainerTurn). */
+export async function rebuildStoryboard(convId, ui) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage !== 'storyboard') throw stageError(`a new animatic needs the storyboard stage (stage: ${state.stage})`);
+    assertRuntime();
+    projectDir(checkConv(convId)); // refresh gsap/fonts in the project
+    await showStoryboard(dir, state, ui, (m) => ui.progress(m));
+  });
+}
+
+const checkScene = (state, i, kind) => {
+  if (!state.plan?.scenes[i]) throw new AssetBinError(`no scene ${Number(i) + 1}`);
+  if (!BIN_KINDS.includes(kind)) throw new AssetBinError(`unknown media kind "${String(kind).slice(0, 20)}"`);
+};
+
+/**
+ * Make a new version of scene i's background / presenter clip / voice take
+ * (GPU work queued with the renders) and pick it. ui: {progress, say, userId}.
+ */
+export async function regenerateSceneAsset(convId, i, kind, ui, { queue = videoQueue, regenerate = regenerateAsset } = {}) {
+  return withProjectLock(convId, async (dir, state) => {
+    checkScene(state, i, kind);
+    reopenForAssets(dir, state);
+    const o = {
+      voice: state.opts?.voice, portraitFile: state.portraitFile, ctx: state.ctx, pick: picker(state.assetBin, state.plan, dir),
+      onProgress: (m) => ui.progress(m),
+    };
+    const v = kind === 'voice'
+      ? await regenerate(dir, state.plan, i, kind, o) // laptop GPU (VoxCPM2) — no ComfyUI, so not queued
+      : await queue.run({ label: `${state.plan.title} — scene ${i + 1} ${kind}`, userId: ui.userId, convId: Number(convId), onProgress: o.onProgress },
+        (gpu) => regenerate(dir, state.plan, i, kind, { ...o, gpu }));
+    addVersion(state.assetBin ??= {}, kind, v.key, v, { pick: true });
+    state.animaticStale = true;
+    save(dir, state);
+    ui.say(`New ${kind === 'voice' ? 'voice take' : kind} for scene ${i + 1} is in its asset bin and picked — ${kind === 'background' ? 'rebuild the animatic to see it, or ' : ''}it's used in the next render.`);
+    return view(convId);
+  });
+}
+
+/** Pick a listed version for scene i (file null = back to automatic). */
+export async function pickSceneAsset(convId, i, kind, file) {
+  return withProjectLock(convId, async (dir, state) => {
+    checkScene(state, i, kind);
+    const key = binKeys(state.plan, i, state.opts?.voice)[kind];
+    if (!key) throw new AssetBinError(`scene ${i + 1} has no ${kind}`);
+    reopenForAssets(dir, state);
+    setPick(state.assetBin ??= {}, kind, key, file);
+    state.animaticStale = true;
+    save(dir, state);
+    return view(convId);
+  });
+}
+
+/** An uploaded image ({name, dataUrl}) as scene i's background; picked. */
+export async function uploadSceneBackground(convId, i, image) {
+  return withProjectLock(convId, async (dir, state) => {
+    checkScene(state, i, 'background');
+    reopenForAssets(dir, state);
+    const v = uploadBackground(dir, state.plan, i, image);
+    addVersion(state.assetBin ??= {}, 'background', v.key, v, { pick: true });
+    state.animaticStale = true;
+    save(dir, state);
+    return view(convId);
+  });
+}
+
+/** Add images to the project's media library (classified by the vision model, as in chat). */
+export async function addProjectImages(convId, images, ui) {
+  const { list, error } = validateImages(images);
+  if (error || !list.length) throw new PlanEditError(error ?? 'no images');
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage === 'rendering') throw stageError('the full render is running — add images when it finishes');
+    if (!state.ctx) throw stageError('the brief is still being read — try again in a moment');
+    ui.progress(`Looking at ${list.length} new image(s)…`);
+    state.ctx.images = [...state.ctx.images, ...await addImages(dir, list, state.ctx.images)];
+    save(dir, state);
+    ui.say(`Added ${list.length} image(s) to this video's media: ${state.ctx.images.slice(-list.length).map(m => `${m.name} (${m.kind})`).join(', ')}. Pick one on a scene in the Video Studio, or ask for it here (e.g. "show my new screenshot in scene 3").`);
+    return view(convId);
+  });
+}
+
+/** Ignore / un-ignore one frame-check note (hidden from the list; nothing else changes). */
+export async function setCritiqueIgnored(convId, scene, index, ignored) {
+  return withProjectLock(convId, async (dir, state) => {
+    const issue = state.critique?.findings?.find(f => f.scene === scene)?.issues?.[index];
+    if (!issue) throw new AssetBinError('no such frame-check note');
+    issue.ignored = !!ignored;
+    save(dir, state);
+    return view(convId);
+  });
+}
+
+/** The frame-check note, for the "fix" action (sent as a revision message). */
+export function critiqueIssue(project, scene, index) {
+  return project.critique?.findings?.find(f => f.scene === scene)?.issues?.[index] ?? null;
+}
+
+const SKIP_COPY = new Set(['.work', '.capture', 'out.mp4', 'state.json']);
+
+/**
+ * Copy a project into another conversation (variants). The copy starts at
+ * the storyboard with the same plan, media and presenter seed; the final
+ * video and Studio hand edits are not copied.
+ */
+export async function duplicateProject(convId, newConvId) {
+  const target = join(EXPLAINERS_DIR, checkConv(newConvId));
+  if (existsSync(target)) throw new Error('target project already exists');
+  return withProjectLock(convId, async (dir, state) => {
+    cpSync(dir, target, { recursive: true, filter: (src) => !SKIP_COPY.has(src.slice(dir.length + 1)) });
+    const copy = structuredClone(state);
+    for (const k of ['handEdited', 'composedAt', 'lastEdit', 'renders']) delete copy[k];
+    if (copy.plan) {
+      copy.stage = 'storyboard';
+      copy.plan.title = `${copy.plan.title} (copy)`.slice(0, 120);
+      copy.animaticStale = !existsSync(join(target, 'animatic.mp4'));
+    }
+    copy.duplicatedFrom = Number(convId);
+    save(target, copy);
+    return view(newConvId);
+  });
+}
+
+/** Move a project to data/explainers/.trash/ (the conversation and its chat history stay). */
+export async function trashProject(convId) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (state.stage === 'rendering') throw stageError('the full render is running — delete it when it finishes');
+    const trash = join(EXPLAINERS_DIR, '.trash');
+    mkdirSync(trash, { recursive: true });
+    renameSync(dir, join(trash, `${checkConv(convId)}-${Date.now()}`));
+    return { trashed: Number(convId) };
+  });
+}

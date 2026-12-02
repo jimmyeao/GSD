@@ -8,7 +8,9 @@
  *   { title, style, theme: {palette, fonts} | null, accent: "#rrggbb",
  *     order: [scene indices]          // reorder / drop middle scenes
  *     scenes: { "<index>": { speech, headline, bullets, layout, steps, stat,
- *                            compare, image_prompt, visual } } }
+ *                            compare, image_prompt, visual, media } } }
+ * media: id of an image in the project's media library (narrated scenes,
+ * each id once) or "" — same rules the planner applies.
  * Scene indices in `scenes` refer to the plan BEFORE `order` is applied.
  * Title and outro stay first and last, and keep their layouts.
  */
@@ -27,9 +29,21 @@ const fail = (msg) => { throw new PlanEditError(msg); };
 
 const items = (v, max, words) => (Array.isArray(v) ? v : []).map(x => clampWords(str(x, 60), words).replace(/\.$/, '')).filter(Boolean).slice(0, max);
 
-function editScene(scene, p) {
+function editScene(scene, p, library) {
   const out = structuredClone(scene);
   const bookend = scene.type === 'title' || scene.type === 'outro';
+  if ('media' in p && (p.media ?? '') !== (scene.media ?? '')) {
+    const id = p.media ? String(p.media) : '';
+    if (scene.type !== 'narrated') fail('only narrated scenes can show an image');
+    if (id && !library.some(m => m.id === id && m.kind !== 'logo')) fail(`unknown image "${id.slice(0, 20)}"`);
+    out.media = id;
+    delete out.focus; // zoom targets belonged to the old image
+    if (id) {
+      out.image_prompt = '';
+      if (!['showcase', 'bullets'].includes(out.layout)) out.layout = 'showcase';
+      out.visual = { kind: DEFAULT_VISUAL, spec: {} };
+    } else if (out.layout === 'showcase') out.layout = 'bullets';
+  }
   if ('speech' in p) {
     out.speech = clampWords(str(p.speech, 400), MAX_SPEECH_WORDS);
     if (!out.speech && (scene.type === 'narrated' || scene.type === 'presenter')) fail('narrated and presenter scenes need speech');
@@ -37,10 +51,11 @@ function editScene(scene, p) {
   if ('headline' in p) out.headline = clampWords(str(p.headline, 80), 7).replace(/\.$/, '');
   if ('bullets' in p) out.bullets = items(p.bullets, 3, 6);
   if ('steps' in p) out.steps = items(p.steps, 4, 6);
-  if ('image_prompt' in p && scene.type === 'narrated' && !scene.media) out.image_prompt = str(p.image_prompt, 400);
+  if ('image_prompt' in p && scene.type === 'narrated' && !out.media) out.image_prompt = str(p.image_prompt, 400);
   if ('layout' in p && !bookend) {
     if (!MIDDLE_LAYOUTS.includes(p.layout)) fail(`unknown layout "${String(p.layout).slice(0, 30)}"`);
-    if (p.layout === 'showcase' && !scene.media) fail('showcase needs an attached screenshot');
+    if (p.layout === 'showcase' && !out.media) fail('showcase needs an attached screenshot');
+    if (out.media && !['showcase', 'bullets'].includes(p.layout)) fail('a scene showing an image uses the Screenshot or Bullets layout');
     out.layout = p.layout;
   }
   if ('stat' in p) {
@@ -54,7 +69,7 @@ function editScene(scene, p) {
     out.compare = c ? { left_title: str(c.left_title, 30) || 'Before', left: items(c.left, 3, 6), right_title: str(c.right_title, 30) || 'After', right: items(c.right, 3, 6) } : null;
   }
   if ('visual' in p) {
-    if (bookend || scene.media) { if (p.visual?.kind && p.visual.kind !== DEFAULT_VISUAL) fail('title, outro and screenshot scenes use the standard layout'); }
+    if (bookend || out.media) { if (p.visual?.kind && p.visual.kind !== DEFAULT_VISUAL) fail('title, outro and screenshot scenes use the standard layout'); }
     else {
       const v = normalizeVisual(p.visual, out);
       if (v.rejected) fail(`visual: ${v.rejected}`);
@@ -67,10 +82,11 @@ function editScene(scene, p) {
 /**
  * @param {object} plan   normalized plan (not mutated)
  * @param {object} patch  untrusted
+ * @param {{media?: object[]}} [o]  the project's media library (state.ctx.images)
  * @returns {object} new plan
  * @throws {PlanEditError} on anything invalid (nothing is applied)
  */
-export function applyPlanEdit(plan, patch) {
+export function applyPlanEdit(plan, patch, { media = [] } = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) fail('patch must be an object');
   const next = structuredClone(plan);
   if ('title' in patch) next.title = str(patch.title, 120) || fail('title must not be empty');
@@ -90,8 +106,10 @@ export function applyPlanEdit(plan, patch) {
       const i = Number(k);
       if (!Number.isInteger(i) || !plan.scenes[i]) fail(`no scene ${k}`);
       if (!p || typeof p !== 'object') fail(`scene ${k}: edit must be an object`);
-      next.scenes[i] = editScene(plan.scenes[i], p);
+      next.scenes[i] = editScene(plan.scenes[i], p, media);
     }
+    const shown = next.scenes.map(s => s.media).filter(Boolean);
+    if (new Set(shown).size !== shown.length) fail('each image can be shown in one scene only');
   }
   if ('order' in patch) {
     const o = patch.order;

@@ -21,10 +21,10 @@ import { mkdirSync, copyFileSync, writeFileSync, readFileSync, existsSync } from
 import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../../config.js';
-import { ensureComfyRunning, freeComfyMemory } from '../../comfyManager.js';
+import { videoQueue } from '../../services/videoQueue.js';
 import { LLMUnavailableError, complete } from '../llmClient.js';
 import { planExplainer } from './planner.js';
-import { voicePhase, comfyPhase, presenterPhase } from './assets.js';
+import { voicePhase, comfyPhase, presenterPhase, backgroundFile } from './assets.js';
 import { focusPhase } from './focus.js';
 import { captureSite, harvestCapture } from './capture.js';
 import { remoteWorkerFor, resolveNeeds, workerModels } from '../../comfyWorkers.js';
@@ -243,32 +243,44 @@ export async function critiqueCreativeScenes(dir, plan, assets, slots, scenes, {
 /**
  * Draft animatic for storyboard review: Kokoro voice, real layouts, attached
  * screenshots/logo, placeholders for presenter clips + AI backgrounds. No GPU.
- * @returns {Promise<{file, slots, assets}>}
+ * @returns {Promise<{file, slots, assets, voice, engine}>}
  */
-export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile } = {}, onProgress = () => {}) {
+export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick = () => null } = {}, onProgress = () => {}) {
   migratePlan(plan);
-  const { assets } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress });
+  const { assets, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   await focusPhase(dir, plan, assets, { onProgress });
   for (const [i, scene] of plan.scenes.entries()) {
     const a = assets[i];
     if (scene.type === 'presenter') { a.clipDur = a.clipSeconds; a.voiceFile = a.ttsFile; a.voiceDur = a.ttsDur; }
     if (a.ttsDur) a.words = alignScriptWords(scene.speech, [], a.ttsDur);
+    // Backgrounds already made (a picked version, or cached from a render) show in the draft too.
+    if (scene.type === 'narrated' && scene.image_prompt && !a.mediaFile) {
+      const bg = pick('background', i) ?? (existsSync(join(dir, backgroundFile(scene.image_prompt))) ? backgroundFile(scene.image_prompt) : null);
+      if (bg) a.imageFile = bg;
+    }
   }
   // CPU-made visuals appear in the animatic; GPU ones render as placeholders.
   for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress })) onProgress(`⚠ ${w}`);
   const slots = writeComposition(dir, plan, assets, { portraitFile, logoFile: logoOf(ctx), onWarning: (w) => onProgress(`⚠ ${w}`) });
   onProgress('Rendering storyboard animatic…');
   const file = await renderProject(dir, join(dir, 'animatic.mp4'), { quality: 'draft', fps: 24 });
-  return { file, slots, assets };
+  return { file, slots, assets, voice: chosen, engine };
 }
 
 /**
- * Full render of an approved plan.
- * @returns {Promise<{file, warnings, scenes, portraitFile}>}
+ * Full render of an approved plan, through the process-wide render queue
+ * (services/videoQueue.js) so concurrent renders share one ComfyUI session.
+ * @param {object} o  { voice, seed, creative, pick (assetBin.picker), userId, convId (queue status), queue }
+ * @returns {Promise<{file, warnings, scenes, portraitFile, assets, voice, engine}>}
  */
-export async function produceVideo(dir, plan, ctx, { voice, seed, creative = false } = {}, onProgress = () => {}) {
+export async function produceVideo(dir, plan, ctx, o = {}, onProgress = () => {}) {
+  const queue = o.queue ?? videoQueue;
+  return queue.run({ label: plan.title, userId: o.userId, convId: o.convId, onProgress }, (gpu) => renderVideo(dir, plan, ctx, { ...o, gpu }, onProgress));
+}
+
+async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu, pick = () => null }, onProgress) {
   migratePlan(plan);
-  const { assets, voiceRefFile } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress });
+  const { assets, voiceRefFile, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   // Before ComfyUI starts: the vision model needs ~15 GB (cached after the animatic).
   await focusPhase(dir, plan, assets, { onProgress });
 
@@ -282,44 +294,35 @@ export async function produceVideo(dir, plan, ctx, { voice, seed, creative = fal
   const hasPresenter = plan.scenes.some(s => s.type === 'presenter');
   const remote = hasPresenter ? await remoteWorkerFor(TALKING_HEAD_NEEDS) : null;
   let remoteRun = null;
-  let localStarted = false;
-  const ensureLocal = async () => { if (!localStarted) { localStarted = true; await ensureComfyRunning(); } };
-  let media;
-  try {
-    media = await comfyPhase(dir, plan, assets, {
-      endpoint: config.models.comfyui.endpoint, ensureLocal, voiceRefFile, musicSeconds, seed, onProgress,
+  const media = await gpu.comfy((ensureLocal) => comfyPhase(dir, plan, assets, {
+      endpoint: config.models.comfyui.endpoint, ensureLocal, voiceRefFile, musicSeconds, seed, onProgress, pick,
       presenters: !remote,
       onPortrait: (portraitFile) => {
         if (!remote) return;
         onProgress(`Presenter clips → ${remote.name} (runs alongside the rest)`);
         remoteRun = (async () => {
           const ckpt = resolveNeeds(TALKING_HEAD_NEEDS, await workerModels(remote.endpoint))[0];
-          return presenterPhase(dir, plan, assets, { endpoint: remote.endpoint, ckpt, workerName: remote.name, portraitFile, voiceRefFile, seed, onProgress });
+          return presenterPhase(dir, plan, assets, { endpoint: remote.endpoint, ckpt, workerName: remote.name, portraitFile, voiceRefFile, seed, onProgress, pick });
         })().catch((err) => { onProgress(`⚠ ${remote.name} failed (${err.message})`); return plan.scenes.map((sc, i) => (sc.type === 'presenter' ? i : -1)).filter(i => i >= 0); })
           .then(failed => ({ failed, portraitFile }));
       },
-    });
-  } finally {
-    if (localStarted) freeComfyMemory();
-  }
+    }));
   if (remoteRun) {
     const { failed, portraitFile } = await remoteRun;
     if (failed.length) {
       // Remote worker dropped out — finish those clips on the local GPU.
       onProgress(`Retrying ${failed.length} presenter clip(s) locally…`);
-      await ensureComfyRunning();
-      try {
-        const still = await presenterPhase(dir, plan, assets, { endpoint: config.models.comfyui.endpoint, portraitFile, voiceRefFile, seed, onProgress, only: failed });
-        for (const i of still) { media.warnings.push(`presenter clip for scene ${i + 1} failed — narrated instead`); media.demote(i); }
-      } finally {
-        freeComfyMemory();
-      }
+      const still = await gpu.comfy(async (ensureLocal) => {
+        await ensureLocal();
+        return presenterPhase(dir, plan, assets, { endpoint: config.models.comfyui.endpoint, portraitFile, voiceRefFile, seed, onProgress, only: failed, pick });
+      });
+      for (const i of still) { media.warnings.push(`presenter clip for scene ${i + 1} failed — narrated instead`); media.demote(i); }
     }
   }
 
   // Visual kinds that render on the GPU (Blender, …) run once ComfyUI has
   // released its memory, before the LLM is needed again; then CPU ones.
-  media.warnings.push(...await runVisualPhase('gpu', dir, plan, assets, { onProgress }));
+  media.warnings.push(...await gpu.exclusive(() => runVisualPhase('gpu', dir, plan, assets, { onProgress })));
   media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress }));
 
   // Captions (CPU, while the LLM restarts): script words, whisper timing.
@@ -364,7 +367,7 @@ export async function produceVideo(dir, plan, ctx, { voice, seed, creative = fal
   onProgress('Rendering video…');
   const file = await renderProject(dir, join(dir, 'out.mp4'));
   writeFileSync(join(dir, 'report.json'), JSON.stringify({ scenes, warnings: media.warnings, check: final.findings, critique }, null, 2));
-  return { file, warnings: media.warnings, scenes, portraitFile: media.portraitFile };
+  return { file, warnings: media.warnings, scenes, portraitFile: media.portraitFile, assets, voice: chosen, engine };
 }
 
 /**

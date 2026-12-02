@@ -192,7 +192,7 @@ client); retry-then-fallback path.
 
 ## Phase 3 — Video Studio page (frontend + API)
 
-**Status: first slice built 2026-12-02 (uncommitted).**
+**Status: done 2026-12-02** (first slice f3f0875; the rest below).
 - Backend: `routes/video.js` (factory `createVideoRouter`, injectable for
   tests) — projects list / get / create, PATCH plan, animatic, revise,
   render, studio-link, media (allow-list), styles + live style preview.
@@ -212,9 +212,43 @@ client); retry-then-fallback path.
   accent with a live preview, player with scene markers and frame-check
   notes, revise box, rebuild animatic / render / open HyperFrames Studio,
   live progress log. All text via textContent.
-- Not yet: the GPU-batching render queue (`services/videoQueue.js`),
-  per-scene asset regenerate + asset bin with versions, duplicate, uploads
-  from the page, critique fix/ignore actions, drag-and-drop reorder.
+- Render queue `services/videoQueue.js`: every full render (chat, page,
+  REST one-shot — `produceVideo` submits itself) and every GPU regenerate.
+  At most `VIDEO_QUEUE_MAX` (2) jobs run; no job starts its prep (voice,
+  vision-model focus) while a ComfyUI window is open; a window opens when no
+  job is still preparing (or after 5 min), runs every ready job's GPU phase
+  back to back, and starts ComfyUI only if one of them has uncached work —
+  so N concurrent renders cost one LLM stop/start, not N. `gpu.exclusive()`
+  for GPU work that needs ComfyUI stopped (Blender, Phase 5). Queued jobs
+  can be cancelled (owner only); `GET /queue` hides other users' titles.
+- Asset bin (`assetBin.js`, `regenerate.js`, `projectOps.js`): versions of
+  each scene's background / presenter clip / voice take filed by content
+  (prompt / line), so picks survive reorders and revisions that keep the
+  text. Regenerate (Krea 2 new image; LTX new seed, laptop worker first;
+  VoxCPM2 new take — Kokoro is deterministic so it's refused), pick any
+  version or "Auto", upload a replacement background. The pipeline's
+  `pick` hook applies picks in voicePhase / comfyPhase / presenterPhase (a
+  voice take only for the engine that made it). The animatic now shows
+  backgrounds that already exist. On a finished video an asset change
+  reopens the storyboard, refused if Studio hand edits would be lost.
+- Media library upload from the page (vision-classified, as in chat), and
+  a per-scene "Shows" picker (`planEdit` `media`, planner rules: narrated
+  only, each image once, showcase/bullets layout).
+- Frame check: Fix (sent as a revision message) / Ignore / Restore.
+- Duplicate (new conversation, plan + media + seed; not the final video,
+  `.work` or Studio state) and delete (project dir → `data/explainers/.trash/`;
+  the conversation stays). Drag-and-drop reorder (grip on middle scenes).
+- Frontend: `assetBin.js`, `critiquePanel.js`, `renderPanel.js` (polls
+  `/queue` while rendering/busy, cancel) added; `projectOps.js` now holds
+  the page's session operations (moved out of `session.js`).
+- Verified: 393 backend tests (queue batching/hold/cancel/exclusive, bin,
+  projectOps on real dirs, routes incl. asset-name traversal); a DOM smoke
+  test against the real router; a real render of a conv-216 copy through
+  the queue with a picked background — 64 s, ComfyUI never started, check
+  clean.
+- Not done: queue ETA (only state + elapsed), "visual" regenerate (diagram
+  re-jitter), pronunciation hints in the script editor, per-scene
+  transition/effects picks on the page (still via chat / Revise).
 
 The chat flow stays (it's how briefs and conversational revisions arrive);
 the page is a richer view over the same session state (`session.js`,

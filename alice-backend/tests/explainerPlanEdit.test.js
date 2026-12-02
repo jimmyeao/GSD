@@ -67,3 +67,36 @@ describe('storyboard edits', () => {
     bad({ title: '   ' }, /must not be empty/);
   });
 });
+
+describe('scene media (media library)', () => {
+  const library = [{ id: 'img1', kind: 'screenshot' }, { id: 'img2', kind: 'photo' }, { id: 'logo1', kind: 'logo' }];
+  const edit = (patch) => applyPlanEdit(plan(), patch, { media: library });
+
+  it('shows a library image on a narrated scene (showcase, no AI background)', () => {
+    const steps = applyPlanEdit(plan(), { scenes: { 1: { layout: 'steps' } } });
+    const s = applyPlanEdit(steps, { scenes: { 1: { media: 'img2' } } }, { media: library }).scenes[1];
+    assert.throws(() => edit({ scenes: { 1: { media: 'img2', layout: 'steps' } } }), /Screenshot or Bullets/);
+    assert.equal(s.media, 'img2');
+    assert.equal(s.image_prompt, '');
+    assert.equal(s.layout, 'showcase', 'like the planner: showcase unless it is already bullets');
+    assert.equal(edit({ scenes: { 1: { media: 'img2' } } }).scenes[1].layout, 'bullets');
+    assert.equal(s.visual.kind, 'layout');
+  });
+
+  it('clearing the image goes back to bullets and allows a background prompt', () => {
+    const s = edit({ scenes: { 2: { media: '', image_prompt: 'calm office' } } }).scenes[2];
+    assert.equal(s.media, '');
+    assert.equal(s.layout, 'bullets');
+    assert.equal(s.image_prompt, 'calm office');
+  });
+
+  it('rejects unknown ids, logos, non-narrated scenes and an image used twice', () => {
+    const no = (patch, re) => assert.throws(() => edit(patch), (e) => e instanceof PlanEditError && re.test(e.message));
+    no({ scenes: { 1: { media: 'img9' } } }, /unknown image/);
+    no({ scenes: { 1: { media: 'logo1' } } }, /unknown image/);
+    no({ scenes: { 0: { media: 'img2' } } }, /only narrated/);
+    no({ scenes: { 1: { media: 'img1' } } }, /one scene only/);
+    // Moving the image from scene 2 to scene 1 in one patch is fine.
+    assert.equal(edit({ scenes: { 1: { media: 'img1' }, 2: { media: '' } } }).scenes[1].media, 'img1');
+  });
+});
