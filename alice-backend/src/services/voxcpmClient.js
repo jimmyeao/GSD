@@ -27,6 +27,22 @@ export async function voxcpmAvailable(voice) {
   }
 }
 
+/**
+ * The voice's delivery style id ('' = plain clone). The service clones voices
+ * with a refs/<voice>.style instruction in reference mode (a livelier read);
+ * the id changes when the instruction does, so cached takes are re-recorded.
+ */
+export async function voxcpmStyle(voice) {
+  if (!URL_()) return '';
+  try {
+    const res = await fetch(`${URL_()}/health`, { signal: AbortSignal.timeout(3_000) });
+    const h = res.ok ? await res.json() : {};
+    return typeof h.styled?.[voice] === 'string' ? h.styled[voice].replace(/[^0-9a-f]/g, '').slice(0, 16) : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Synthesize one line with a cloned voice. Returns a WAV buffer (48 kHz). */
 export async function voxcpmSpeak(text, voice) {
   const res = await fetch(`${URL_()}/tts`, {

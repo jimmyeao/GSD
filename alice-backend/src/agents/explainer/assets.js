@@ -28,7 +28,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { textToSpeech } from '../../services/ttsService.js';
-import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload } from '../../services/voxcpmClient.js';
+import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload, voxcpmStyle } from '../../services/voxcpmClient.js';
 import { generateImage } from '../comfyClient.js';
 import { generateTalkingHead } from '../talkingHeadClient.js';
 import { generateMusic, generateSfx } from '../musicClient.js';
@@ -86,11 +86,14 @@ function dropCache(kind, filename) {
  * attached-media wiring. Returns per-scene assets:
  *   { ttsFile, ttsDur, voiceFile?, voiceDur?, clipSeconds?, mediaFile? }
  */
-export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null } = {}) {
+export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null, style: styleFn = voxcpmStyle } = {}) {
   const chosen = voice || pickVoice(plan.presenter);
   // One engine per video (never a mix of voices): VoxCPM2 (local service)
   // when it's reachable and has this voice cloned, else Kokoro.
   const engine = forced ?? ((await voxcpmAvailable(chosen)) ? 'voxcpm' : 'kokoro');
+  // VoxCPM delivery style (refs/<voice>.style): part of the cache key, so a new style re-records.
+  const style = engine === 'voxcpm' ? await styleFn(chosen) : '';
+  const vkey = (...parts) => (style ? assetKey(engine, chosen, ...parts, `style:${style}`) : assetKey(engine, chosen, ...parts));
   const speak = engine === 'voxcpm' ? (text) => voxcpmSpeak(text, chosen) : (text) => textToSpeech(text, { voice: chosen });
   // Both engines read the Kokoro-style respellings correctly (verified by ear).
   const lexicon = loadLexicon(plan.pronunciations);
@@ -110,7 +113,7 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
       a.spoken = applyPronunciations(scene.speech, ttsLex);
       if (scene.type === 'presenter') a.presenterSpoken = applyPronunciations(scene.speech, presenterLex);
       // Kokoro keys stay as before, so existing projects keep their cache.
-      const key = engine === 'kokoro' ? assetKey(chosen, a.spoken) : assetKey(engine, chosen, a.spoken);
+      const key = engine === 'kokoro' ? assetKey(chosen, a.spoken) : vkey(a.spoken);
       // A take picked in the Studio asset bin (same line, voice and engine) wins.
       const picked = pick('voice', i, { voice: chosen, engine });
       const rel = picked ?? `assets/tts-${key}.wav`;
@@ -130,7 +133,7 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
     let voiceRefFile = null;
     if (plan.scenes.some(s => s.type === 'presenter')) {
       // The presenter's LTX clips clone THIS sample, so it uses the same engine.
-      voiceRefFile = `assets/voiceref-${engine === 'kokoro' ? assetKey(chosen) : assetKey(engine, chosen)}.wav`;
+      voiceRefFile = `assets/voiceref-${engine === 'kokoro' ? assetKey(chosen) : vkey()}.wav`;
       if (!existsSync(join(dir, voiceRefFile))) writeFileSync(join(dir, voiceRefFile), await speak(VOICE_SAMPLE_TEXT));
     }
     return { assets, voice: chosen, voiceRefFile, engine };
