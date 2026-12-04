@@ -19,14 +19,16 @@ export function renderPreview(project, { onCritique } = {}) {
     return wrap;
   }
   const video = el('video', { class: 'vs-video', controls: true, preload: 'metadata' });
-  let current = sources.find(([k]) => k === 'final') ?? sources[0];
+  // While the storyboard is open, the final video is the previous render — show the animatic (the current draft) first.
+  const draft = project.stage !== 'done';
+  let current = sources.find(([k]) => k === (draft ? 'animatic' : 'final')) ?? sources[0];
   const tabs = el('div', { class: 'vs-tabs' });
   const pick = ([kind, url]) => {
     current = [kind, url];
     video.src = url;
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.kind === kind);
   };
-  for (const s of sources) tabs.append(el('button', { class: 'vs-tab', 'data-kind': s[0], onclick: () => pick(s) }, s[0] === 'final' ? 'Final video' : 'Animatic (draft)'));
+  for (const s of sources) tabs.append(el('button', { class: 'vs-tab', 'data-kind': s[0], onclick: () => pick(s) }, s[0] === 'final' ? (draft ? 'Previous render' : 'Final video') : 'Animatic (draft)'));
   pick(current);
 
   // Scene markers come from the animatic's timing; the final video can differ slightly (presenter clips).
@@ -42,6 +44,7 @@ export function renderPreview(project, { onCritique } = {}) {
 
   wrap.append(
     sources.length > 1 ? tabs : null,
+    draft && project.files?.final ? el('div', { class: 'vs-hint' }, '"Previous render" is the last full video — it shows the old style and storyboard until you render again.') : null,
     project.animaticStale ? el('div', { class: 'vs-banner' }, 'The storyboard was edited after this animatic — rebuild it to see the changes.') : null,
     video, markers,
     el('h4', {}, 'Frame check'),

@@ -95,6 +95,7 @@ describe('asset bin operations', () => {
     assert.equal(state(SRC).stage, 'storyboard');
     assert.equal(state(SRC).plan.style, 'neon');
     assert.equal(readProject(SRC).handEdited, false);
+    assert.equal(typeof readProject(SRC).fileTimes.animatic, 'number');
     makeProject(SRC, { stage: 'done', handEdited: true });
     assert.equal(readProject(SRC).handEdited, true);
     await assert.rejects(updateProjectPlan(SRC, { style: 'neon' }), (e) => e.code === 'STAGE' && /hand edits/.test(e.message) && /Render my edits/.test(e.message));

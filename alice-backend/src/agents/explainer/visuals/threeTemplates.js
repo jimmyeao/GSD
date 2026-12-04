@@ -70,7 +70,9 @@ const PREAMBLE = `
   let update = () => {};
   const S = { t: 0 };
   let drawn = null;
+  let needFit = true; // templates set it again after an async load changes what is on screen
   const draw = () => {
+    if (needFit) { needFit = false; fitView(); }
     update(S.t);
     R.render(scene, cam);
     out.clearRect(0, 0, D.W, D.H);
@@ -84,6 +86,34 @@ const PREAMBLE = `
 `;
 
 const CLOSE = `
+  // Frame guard: sample the whole animation, project every mesh's bounds and,
+  // if anything would cross the canvas edge, zoom the camera out just enough
+  // (cam.zoom scales the picture about its centre, so labels placed with
+  // toPx follow). Same maths in every capture worker → deterministic.
+  function fitView() {
+    const EDGE = 0.94; // keep content inside 94% of the half-width/height
+    cam.zoom = 1; cam.updateProjectionMatrix();
+    const box = new T.Box3(), c = new T.Vector3();
+    let m = 0;
+    for (let k = 0; k <= 16; k++) {
+      update(D.dur * k / 16);
+      cam.updateMatrixWorld(); scene.updateMatrixWorld(true);
+      scene.traverse((o) => {
+        if (!o.isMesh || !o.visible || o.userData.noFit) return;
+        box.setFromObject(o);
+        if (box.isEmpty()) return;
+        for (let i = 0; i < 8; i++) {
+          c.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+          if (c.z > -1 && c.z < 1) m = Math.max(m, Math.abs(c.x), Math.abs(c.y));
+        }
+      });
+    }
+    const z = m > EDGE ? Math.max(0.5, EDGE / m) : 1;
+    cam.zoom = z; cam.updateProjectionMatrix();
+    // Labels sized from on-screen geometry (inline px) shrink with it.
+    if (z < 1) labs.forEach((el) => ['width', 'fontSize'].forEach((p) => { const v = parseFloat(el.style[p]); if (v) el.style[p] = Math.round(v * z) + 'px'; }));
+    window.__hfThreeFit = Object.assign(window.__hfThreeFit || {}, { [D.id]: { zoom: Math.round(z * 1000) / 1000, clipped: m * z > EDGE + 1e-6 } });
+  }
   tl.to(S, { t: D.dur, duration: D.dur, ease: 'none', onUpdate: draw }, 0);
   draw();
   }
@@ -190,7 +220,9 @@ const TEMPLATES = {
     sweep.intensity = 40 * Math.sin(Math.PI * s);
   };`,
 
-  // Seeded particles swirl in and settle into the logo's silhouette.
+  // Seeded particles swirl in, settle into the logo's silhouette, then the crisp
+  // traced logo fades in under them and the particles thin out into sparkle —
+  // so the shot ends on the actual logo, not a noisy point cloud.
   'particles-to-logo': `
   const N = D.points.length / 2;
   const SC = 1.6;
@@ -198,39 +230,57 @@ const TEMPLATES = {
   for (let i = 0; i < N; i++) {
     const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), r = 3 + rnd() * 3;
     start.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), r * Math.cos(ph) - 1], i * 3);
-    goal.set([D.points[i * 2] * SC, D.points[i * 2 + 1] * SC, (rnd() - 0.5) * 0.06], i * 3);
-    delay[i] = rnd() * 0.7;
+    goal.set([D.points[i * 2] * SC, D.points[i * 2 + 1] * SC, 0], i * 3);
+    delay[i] = rnd() * 0.45;
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  const mat = new T.PointsMaterial({ color: C(D.pal.accent), size: Math.max(0.022, 2.6 * SC / Math.sqrt(N)), sizeAttenuation: true, transparent: true, depthWrite: false, blending: D.pal.light ? T.NormalBlending : T.AdditiveBlending });
+  const SIZE = Math.max(0.018, 2.4 * SC / Math.sqrt(N));
+  const mat = new T.PointsMaterial({ color: C(D.pal.accent), size: SIZE, sizeAttenuation: true, transparent: true, depthWrite: false, blending: D.pal.light ? T.NormalBlending : T.AdditiveBlending });
   // Soft round dots (the default point sprite is a hard square).
   const dot = document.createElement('canvas'); dot.width = dot.height = 64;
   const g2 = dot.getContext('2d'), gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
   mat.map = new T.CanvasTexture(dot);
-  mat.size *= 1.5;
   const pts = new T.Points(geo, mat);
-  scene.add(pts);
+  // The crisp logo (same normalised frame as the points: longest side 2, centred).
+  const shapes = (D.shapes ?? []).map((s) => {
+    const sh = new T.Shape(s.outer.map(([x, y]) => new T.Vector2(x * SC, y * SC)));
+    s.holes.forEach((h) => sh.holes.push(new T.Path(h.map(([x, y]) => new T.Vector2(x * SC, y * SC)))));
+    return sh;
+  });
+  const logoMat = new T.MeshBasicMaterial({ color: C(D.logoColor ?? D.pal.accent), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+  const logo = shapes.length ? new T.Mesh(new T.ShapeGeometry(shapes, 12), logoMat) : null;
+  const ACC = C(D.pal.accent), LOGO_C = C(D.logoColor ?? D.pal.accent);
+  const holder = new T.Group(); scene.add(holder);
+  if (logo) { logo.position.z = -0.01; holder.add(logo); }
+  holder.add(pts);
   // Points are normalised to longest side 2 (aspect = width / height).
   const lw = D.aspect >= 1 ? 2 * SC : 2 * SC * D.aspect, lh = D.aspect >= 1 ? 2 * SC / D.aspect : 2 * SC;
   const dist = fit(lw, lh, 1.3);
   cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0);
-  const T0 = 0.25, TRAVEL = Math.min(2.2, Math.max(1.2, D.dur * 0.4));
+  // Converge by ~45% of the scene, then resolve to the solid logo.
+  const T0 = 0.2, TRAVEL = Math.min(1.8, Math.max(1.0, D.dur * 0.3));
+  const SETTLE = T0 + TRAVEL + 0.45;
   update = (t) => {
+    const f = logo ? sm(SETTLE - 0.25, SETTLE + 0.55, t) : 0; // solid-logo fade-in
     for (let i = 0; i < N; i++) {
       const p = out3((t - T0 - delay[i]) / TRAVEL);
       const sw = (1 - p) * 1.6, c = Math.cos(sw), s = Math.sin(sw);
       const x = start[i * 3] * c - start[i * 3 + 2] * s, z = start[i * 3] * s + start[i * 3 + 2] * c;
-      pos[i * 3] = x + (goal[i * 3] - x) * p;
-      pos[i * 3 + 1] = start[i * 3 + 1] + (goal[i * 3 + 1] - start[i * 3 + 1]) * p;
-      pos[i * 3 + 2] = z + (goal[i * 3 + 2] - z) * p;
+      const shimmer = Math.sin(t * 2.3 + i * 1.7) * 0.012 * f; // deterministic sparkle drift once resolved
+      pos[i * 3] = x + (goal[i * 3] - x) * p + shimmer;
+      pos[i * 3 + 1] = start[i * 3 + 1] + (goal[i * 3 + 1] - start[i * 3 + 1]) * p + shimmer * 0.6;
+      pos[i * 3 + 2] = z + (goal[i * 3 + 2] - z) * p + 0.02 * f;
     }
     geo.attributes.position.needsUpdate = true;
-    const settled = sm(T0 + TRAVEL + 0.4, T0 + TRAVEL + 1.4, t);
-    pts.rotation.y = Math.sin(Math.max(0, t - T0 - TRAVEL) * 0.6) * 0.18 * settled;
-    mat.opacity = sm(0, 0.4, t);
+    logoMat.opacity = f;
+    if (logo) mat.color.copy(ACC).lerp(LOGO_C, sm(T0 + TRAVEL * 0.5, SETTLE, t)); // particles take on the logo's colour as they land
+    mat.size = SIZE * (1 - 0.45 * f);
+    mat.opacity = sm(0, 0.35, t) * (1 - 0.7 * f);
+    const settled = sm(SETTLE, SETTLE + 1.2, t);
+    holder.rotation.y = Math.sin(Math.max(0, t - SETTLE) * 0.6) * 0.12 * settled;
   };`,
 
   // The product on a turntable: the Hunyuan3D model when it has been made, else the photo on a swivelling card.
@@ -254,7 +304,7 @@ const TEMPLATES = {
       obj.position.set(-mid.x * k, -box.min.y * k - 1.1, -mid.z * k);
       holder.add(obj);
       frame(3.4, 1.1);
-      draw();
+      needFit = true; draw();
     });
   } else if (D.photo) {
     new T.TextureLoader().load(D.photo, (tex) => {
@@ -269,7 +319,7 @@ const TEMPLATES = {
       grp.position.y = h / 2 - 1.05;
       holder.add(grp);
       frame(w + 0.1, h - 1.05 + 0.05);
-      draw();
+      needFit = true; draw();
     });
   }
   update = (t) => {

@@ -30,6 +30,7 @@ export function readProject(convId) {
   if (!existsSync(join(dir, 'state.json'))) return null;
   const state = load(dir);
   const has = (f) => existsSync(join(dir, f));
+  const mtime = (f) => (has(f) ? Math.round(statSync(join(dir, f)).mtimeMs) : 0);
   const o = state.opts ?? {};
   const plan = state.plan ?? null;
   return {
@@ -39,6 +40,7 @@ export function readProject(convId) {
     animaticStale: !!state.animaticStale, handEdited: !!hasStudioEdits(dir, state), duplicatedFrom: state.duplicatedFrom ?? null,
     opts: { format: o.format, presenter: !!o.presenter, creative: !!o.creative, targetSeconds: o.targetSeconds, voice: o.voice ?? null },
     files: { animatic: has('animatic.mp4'), final: has('out.mp4') },
+    fileTimes: { animatic: mtime('animatic.mp4'), final: mtime('out.mp4') }, // cache-busting for the player
     images: mediaLibrary(state),
     bins: plan ? sceneBins(state.assetBin, plan, dir, o.voice) : [],
     regenerable: plan ? plan.scenes.map((_, i) => regenerable(plan, i, { portraitFile: state.portraitFile })) : [],

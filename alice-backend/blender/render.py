@@ -34,6 +34,8 @@ def main():
     common.reset()
     scene = common.setup_render(spec)
     importlib.import_module(name).build(spec)
+    factor, clipped = common.frame_guard(scene)
+    print(f"ALICE_FIT zoom={factor:.3f} clipped={int(clipped)}", flush=True)
     if spec.get("still"):
         scene.frame_set(int(spec["still"]))
         scene.render.filepath = os.path.join(out, "still.png")

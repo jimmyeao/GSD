@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { validateBlender, clipBox, renderSpec, prepareBlender, buildBlenderHtml, blenderKind } from '../src/agents/explainer/visuals/blender.js';
+import { validateBlender, clipBox, renderSpec, prepareBlender, buildBlenderHtml, blenderKind, reportFit } from '../src/agents/explainer/visuals/blender.js';
 import { runBlender, encodeAlphaWebm, blenderAvailable } from '../src/agents/explainer/visuals/blenderRun.js';
 import { normalizeVisual, phaseKinds } from '../src/agents/explainer/visuals/index.js';
 import { resolveStyle } from '../src/agents/explainer/styles.js';
@@ -32,7 +32,7 @@ describe('blender spec validation', () => {
     assert.match(validateBlender({ template: 'product-hero', image: 'x/../y' }).error, /image/);
     assert.equal(validateBlender({ template: 'product-hero', image: 'img1' }).spec.image, 'img1');
     assert.equal(validateBlender({ template: 'text-3d' }, scene()).spec.text, 'Built *for* teams');
-    assert.ok(validateBlender({ template: 'text-3d', text: 'word '.repeat(30) }).spec.text.length <= 48);
+    assert.ok(validateBlender({ template: 'text-3d', text: 'word '.repeat(30) }).spec.text.length <= 64);
     assert.equal(validateBlender({ template: 'text-3d', text: '<script>\nx' }).spec.text, 'script x');
     assert.match(validateBlender({ template: 'text-3d', text: '**' }, scene({ headline: '' })).error, /text/);
   });
@@ -229,5 +229,18 @@ describe('GPU work never overlaps live LLM inference', () => {
     await freeComfyModels('http://comfy.test', async (_u, o) => { body = JSON.parse(o.body); });
     assert.deepEqual(body, { unload_models: true, free_memory: true });
     await freeComfyModels('http://comfy.test', async () => { throw new Error('ECONNREFUSED'); });
+  });
+});
+
+describe('blender frame guard report', () => {
+  it('reads render.py\'s ALICE_FIT line and reports zoom-outs and leftover clipping', () => {
+    const notes = [];
+    assert.deepEqual(reportFit('x\nALICE_FIT zoom=1.000 clipped=0\nALICE_RENDER_OK', 1, (m) => notes.push(m)), { zoom: 1, clipped: false });
+    assert.equal(notes.length, 0);
+    assert.deepEqual(reportFit('ALICE_FIT zoom=0.820 clipped=0', 1, (m) => notes.push(m)), { zoom: 0.82, clipped: false });
+    assert.match(notes.at(-1), /Scene 2: widened the 3D camera \(×0\.82\)/);
+    reportFit('ALICE_FIT zoom=0.500 clipped=1', 3, (m) => notes.push(m));
+    assert.match(notes.at(-1), /⚠ Scene 4: .*frame edge/);
+    assert.equal(reportFit('no marker', 0, () => assert.fail()), null);
   });
 });

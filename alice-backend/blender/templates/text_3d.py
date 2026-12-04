@@ -5,7 +5,17 @@ import bpy
 from common import empty, link, material, three_point, camera, fit_distance, key, world_hdri
 
 
+def _wrap(raw, limit=26):
+    """A long line becomes two balanced lines (break at the space nearest the middle)."""
+    if len(raw.replace("*", "")) <= limit or " " not in raw:
+        return raw
+    mid = len(raw) / 2
+    cut = min((i for i, ch in enumerate(raw) if ch == " "), key=lambda i: abs(i - mid))
+    return raw[:cut] + "\n" + raw[cut + 1:]
+
+
 def _text(raw, font_path, colors):
+    raw = _wrap(raw)
     plain, accent_chars, on = [], [], False
     for ch in raw:
         if ch == "*":

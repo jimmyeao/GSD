@@ -17,7 +17,7 @@ import { FFMPEG } from '../hyperframesCli.js';
 
 const MAX_SIDE = 320;         // first pass: find where the logo is
 const CROP_SIDE = 640;        // second pass: the logo's own box at this size
-const MIN_LOOP_AREA = 0.0015; // outer loops, of the image area — drops specks
+const MIN_LOOP_AREA = 0.0002; // outer loops, of the image area — drops specks but keeps i-dots and full stops
 const MIN_HOLE_AREA = 0.00004; // holes (letter counters are small)
 const MAX_POINTS = 2400;      // across all loops, after simplification
 
@@ -216,7 +216,7 @@ export function prng(seed) {
 }
 
 /** Up to `n` points inside the mask, normalised like maskToShapes (deterministic). */
-export function samplePoints({ mask, width: w, height: h }, n = 3000, seed = 7) {
+export function samplePoints({ mask, width: w, height: h }, n = 6000, seed = 7) {
   const cells = [];
   for (let i = 0; i < w * h; i++) if (mask[i]) cells.push(i);
   if (!cells.length) throw new Error('empty logo mask');
@@ -225,14 +225,22 @@ export function samplePoints({ mask, width: w, height: h }, n = 3000, seed = 7) 
   for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
   let x0 = w, x1 = 0, y0 = h, y1 = 0;
   for (const i of cells) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  // Stratified: one random pixel per grid bin first (even density — reads as a
+  // clean shape instead of random clumps), then fill up from the rest.
+  const g = Math.max(1, Math.sqrt(cells.length / n));
+  const seen = new Set(), first = [], rest = [];
+  for (const i of cells) {
+    const bin = Math.floor((i % w) / g) + Math.floor(((i / w) | 0) / g) * (w + 1);
+    if (seen.has(bin)) rest.push(i); else { seen.add(bin); first.push(i); }
+  }
   const k = 2 / Math.max(x1 - x0, y1 - y0);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const pts = [];
-  for (const i of cells.slice(0, n)) {
+  for (const i of first.concat(rest).slice(0, n)) {
     const x = (i % w) + rnd(), y = ((i / w) | 0) + rnd();
     pts.push(Math.round((x - cx) * k * 1e3) / 1e3, Math.round(-(y - cy) * k * 1e3) / 1e3);
   }
-  return pts.slice(0, n * 2); // flat [x0, y0, x1, y1, …]
+  return pts; // flat [x0, y0, x1, y1, …]
 }
 
 /** Everything the logo templates need from a logo file. */

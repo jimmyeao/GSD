@@ -145,6 +145,8 @@ describe('composition HTML', () => {
       const js = threeScript(t, { id: 's', W: 100, H: 100, top: 0, dur: 3, seed: 1, items: ['a', 'b'], at: [0.5, 1], pal: {}, shapes: [], points: [], aspect: 1 });
       assert.doesNotThrow(() => new Function('tl', 'window', 'document', js), t);
       assert.ok(!/Math\.random|Date\.now|performance\.now|requestAnimationFrame/.test(js), `${t} is deterministic`);
+      assert.match(js, /function fitView\(\)/, `${t} has the frame guard`);
+      assert.match(js, /if \(needFit\) \{ needFit = false; fitView\(\); \}/, `${t} runs the frame guard before drawing`);
     }
   });
 

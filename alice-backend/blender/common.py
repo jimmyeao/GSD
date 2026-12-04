@@ -237,3 +237,54 @@ def bbox_world(objects):
     lo = mathutils.Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = mathutils.Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     return lo, hi
+
+
+def frame_guard(scene, edge=0.04, samples=16, floor=0.5):
+    """Keep everything in frame: sample the animation, project every visible
+    mesh/curve/text object's bounds through the scene camera and, if anything
+    crosses the frame edge (with an `edge` margin), widen the camera just
+    enough (shorter lens / larger ortho scale — both scale the picture about
+    its centre). Returns (factor, still_clipped)."""
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+    cam = scene.camera
+    if cam is None:
+        return 1.0, False
+    f0, f1 = scene.frame_start, scene.frame_end
+    frames = sorted({round(f0 + (f1 - f0) * k / samples) for k in range(samples + 1)})
+    kinds = {"MESH", "CURVE", "FONT", "SURFACE", "META"}
+
+    def worst():
+        m = 0.0
+        for f in frames:
+            scene.frame_set(f)
+            for o in scene.objects:
+                if o.type not in kinds or o.hide_render or min(o.matrix_world.to_scale()) < 0.01:
+                    continue  # scaled-to-nothing items (not revealed yet) can't clip
+                for corner in o.bound_box:
+                    p = world_to_camera_view(scene, cam, o.matrix_world @ Vector(corner))
+                    if p.z > 0:
+                        m = max(m, abs(p.x - 0.5), abs(p.y - 0.5))
+        return m
+
+    limit = 0.5 - edge
+    m = worst()
+    if m <= limit:
+        scene.frame_set(f0)
+        return 1.0, False
+    factor = max(floor, limit / m)
+    if cam.data.type == "ORTHO":
+        cam.data.ortho_scale /= factor
+    else:
+        cam.data.lens *= factor
+    clipped = worst() > limit + 1e-4  # perspective: depth effects can need a touch more
+    if clipped and factor > floor:
+        extra = max(floor / factor, 0.95)
+        if cam.data.type == "ORTHO":
+            cam.data.ortho_scale /= extra
+        else:
+            cam.data.lens *= extra
+        factor *= extra
+        clipped = worst() > limit + 1e-4
+    scene.frame_set(f0)
+    return factor, clipped

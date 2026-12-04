@@ -127,6 +127,9 @@ describe('reading and editing', () => {
   it('a project comes with media URLs for the files it has', async () => {
     const r = await call('GET', '/projects/10');
     assert.deepEqual(r.json.media, { animatic: '/api/video/projects/10/media/animatic' });
+    projects[10].fileTimes = { animatic: 1234 }; // a rebuilt file gets a new URL, so the browser can't show a cached copy
+    assert.deepEqual((await call('GET', '/projects/10')).json.media, { animatic: '/api/video/projects/10/media/animatic?v=1234' });
+    delete projects[10].fileTimes;
   });
   it('plan edits go through the session; invalid ones are 400, busy is 409', async () => {
     const ok = await call('PATCH', '/projects/10/plan', { body: { title: 'New' } });

@@ -33,7 +33,7 @@ export const BLENDER_TEMPLATES = ['product-hero', 'logo-3d', 'text-3d', 'isometr
 const MAX_ITEM_MODELS = 2; // each Hunyuan3D model is ~4 min and ~32 GB
 const HDRIS = ['studio', 'city', 'sunset', 'night', 'interior', 'sunrise', 'courtyard', 'forest'];
 const FPS = 30;
-const MAX_TEXT = 48;
+const MAX_TEXT = 64; // text_3d.py wraps anything past ~26 characters onto two lines
 const MIN_FREE_GB = 6; // EEVEE + the clip's frames
 const FONTS = {
   sans: ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'],
@@ -164,7 +164,7 @@ export async function prepareBlender(ctx, deps = {}) {
     onProgress(`Scene ${index + 1}: Blender preview frame…`);
     // Cycles on the CPU (24 spp, denoised): the preview never touches the GPU.
     writeFileSync(specFile, JSON.stringify({ ...json, engine: 'cycles-cpu', samples: 24, still: Math.max(1, Math.round(frames * 0.6)) }));
-    await run(specFile, work, { timeoutMs: 180_000, env: { CUDA_VISIBLE_DEVICES: '' } });
+    reportFit(await run(specFile, work, { timeoutMs: 180_000, env: { CUDA_VISIBLE_DEVICES: '' } }), index, onProgress);
     copyFileSync(join(work, 'still.png'), join(dir, still));
     return done();
   }
@@ -173,11 +173,21 @@ export async function prepareBlender(ctx, deps = {}) {
   onProgress(`Scene ${index + 1}: rendering the Blender clip (${frames} frames, ${json.engine === 'cycles' ? 'Cycles' : 'EEVEE'})…`);
   writeFileSync(specFile, JSON.stringify(json));
   const t0 = Date.now();
-  await run(specFile, work, { timeoutMs: Math.max(180_000, frames * (json.engine === 'cycles' ? 8_000 : 3_000)) });
+  reportFit(await run(specFile, work, { timeoutMs: Math.max(180_000, frames * (json.engine === 'cycles' ? 8_000 : 3_000)) }), index, onProgress);
   await encode(work, FPS, join(dir, clip));
   onProgress(`Scene ${index + 1}: Blender clip done in ${Math.round((Date.now() - t0) / 1000)} s`);
   rmSync(work, { recursive: true, force: true });
   return done();
+}
+
+/** Report render.py's frame guard ("ALICE_FIT zoom=0.870 clipped=0"). */
+export function reportFit(out, index, onProgress) {
+  const m = /ALICE_FIT zoom=([\d.]+) clipped=(\d)/.exec(String(out ?? ''));
+  if (!m) return null;
+  const fit = { zoom: Number(m[1]), clipped: m[2] === '1' };
+  if (fit.clipped) onProgress(`⚠ Scene ${index + 1}: the 3D clip still touches the frame edge after zooming out — try fewer or shorter items`);
+  else if (fit.zoom < 0.999) onProgress(`Scene ${index + 1}: widened the 3D camera (×${fit.zoom.toFixed(2)}) to keep everything in frame`);
+  return fit;
 }
 
 // ── build ──────────────────────────────────────────────────────────────

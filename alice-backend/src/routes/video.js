@@ -74,7 +74,7 @@ const withMedia = (p) => {
   const url = (file) => (file ? `/api/video/projects/${p.convId}/asset/${encodeURIComponent(file.replace(/^assets\//, ''))}` : null);
   return {
     ...p,
-    media: Object.fromEntries(Object.entries(MEDIA).filter(([k]) => p.files[k]).map(([k]) => [k, `/api/video/projects/${p.convId}/media/${k}`])),
+    media: Object.fromEntries(Object.entries(MEDIA).filter(([k]) => p.files[k]).map(([k]) => [k, `/api/video/projects/${p.convId}/media/${k}${p.fileTimes?.[k] ? `?v=${p.fileTimes[k]}` : ''}`])),
     images: (p.images ?? []).map(m => ({ ...m, url: url(m.file) })),
     bins: (p.bins ?? []).map(b => Object.fromEntries(Object.entries(b).map(([kind, e]) => [kind, e && {
       ...e, currentUrl: url(e.current), versions: e.versions.map(v => ({ ...v, url: url(v.file) })),
