@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { validateThree, buildThreeHtml, prepareThree, threeKind } from '../src/agents/explainer/visuals/three.js';
 import { THREE_TEMPLATES, threeScript } from '../src/agents/explainer/visuals/threeTemplates.js';
-import { traceLogo, samplePoints, logoMask, maskToShapes } from '../src/agents/explainer/visuals/logoShape.js';
+import { traceLogo, samplePoints, logoMask, maskToShapes, logoMatte } from '../src/agents/explainer/visuals/logoShape.js';
 import { normalizeVisual, visualScripts, phaseKinds, availableVisualKinds } from '../src/agents/explainer/visuals/index.js';
 import { buildIndexHtml } from '../src/agents/explainer/timeline.js';
 import { FFMPEG, NODE22, HYPERFRAMES_CLI_ARGS, hyperframesEnv } from '../src/agents/explainer/hyperframesCli.js';
@@ -86,6 +86,17 @@ describe('prepare', () => {
     assert.equal(await prepareThree({ dir, spec: { template: 'logo-extrude' }, images, phase: 'gpu' }, { trace }), null);
     await assert.rejects(prepareThree({ dir, spec: { template: 'particles-to-logo' }, images: [images[0]], phase: 'cpu' }, { trace }), /no logo/);
     await assert.rejects(prepareThree({ dir, spec: { template: 'logo-extrude' }, images: [{ ...images[1], file: '../../etc/passwd' }], phase: 'cpu' }, { trace }), /outside the project/);
+  });
+
+  it('the smooth logo matte is written once per logo file and passed to the scene', async () => {
+    const writes = [];
+    const trace = async () => ({ shapes: [{ outer: [[0, 0], [1, 0], [0, 1]], holes: [] }], points: [0, 0], color: '#ff0000', aspect: 2, matte: { rgba: Buffer.alloc(16), width: 2, height: 2 } });
+    const png = async (m, file) => { writes.push(file); writeFileSync(file, 'PNG'); };
+    const a = await prepareThree({ dir, spec: { template: 'particles-to-logo' }, images, phase: 'cpu' }, { trace, png });
+    assert.match(a.matte, /^assets\/logo-matte-[0-9a-f]{12}\.png$/);
+    const b = await prepareThree({ dir, spec: { template: 'particles-to-logo' }, images, phase: 'cpu' }, { trace, png });
+    assert.equal(b.matte, a.matte);
+    assert.equal(writes.length, 1, 'cached');
   });
 
   it('product-turntable: photo card on the CPU; Hunyuan3D model on the GPU, cached by photo', async () => {
@@ -182,4 +193,21 @@ describe('render determinism', { skip: !process.env.RENDER_TESTS && 'set RENDER_
     assert.deepEqual(hashes[0], hashes[1]);
   });
   function info2() { return { style: resolveStyle({ style: 'midnight', palette: {} }), duration: 4, words: [], canvas: { width: 1600, height: 720 } }; }
+});
+
+describe('logo matte', () => {
+  it('soft alpha from the distance to the background, cropped to the logo box, white RGB', () => {
+    // 4×1 image: background orange, a half-way pixel, two logo-white pixels.
+    const data = Buffer.from([230, 100, 40, 255, 240, 130, 80, 255, 250, 250, 250, 255, 250, 250, 250, 255]);
+    const m = logoMatte({ data, width: 4, height: 1 }, [230, 100, 40], { x: 0.25, y: 0, w: 0.75, h: 1 });
+    assert.equal(m.width, 3);
+    assert.equal(m.height, 1);
+    const alpha = [3, 7, 11].map(i => m.rgba[i]);
+    assert.ok(alpha[0] > 0 && alpha[0] < 255, 'anti-aliased edge pixel is partial');
+    assert.deepEqual(alpha.slice(1), [255, 255]);
+    assert.deepEqual([...m.rgba.subarray(0, 3)], [255, 255, 255]);
+    // Transparent logos keep their own alpha.
+    const t = logoMatte({ data: Buffer.from([0, 0, 0, 0, 9, 9, 9, 128]), width: 2, height: 1 }, null, { x: 0, y: 0, w: 1, h: 1 });
+    assert.deepEqual([t.rgba[3], t.rgba[7]], [0, 128]);
+  });
 });

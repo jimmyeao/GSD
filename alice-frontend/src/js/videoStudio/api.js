@@ -18,6 +18,7 @@ export const videoApi = {
   list: () => fetchJson(`${B}/projects`),
   get: (id) => fetchJson(`${B}/projects/${encodeURIComponent(id)}`),
   create: (brief, options, images) => post('/projects', { brief, options, ...(images?.length ? { images } : {}) }),
+  reopen: (id) => fetchJson(`${B}/projects/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: {} }),
   discardEdits: (id) => fetchJson(`${B}/projects/${encodeURIComponent(id)}/discard-edits`, { method: 'POST', body: {} }),
   editPlan: (id, patch) => fetchJson(`${B}/projects/${encodeURIComponent(id)}/plan`, { method: 'PATCH', body: patch }),
   animatic: (id) => post(`/projects/${encodeURIComponent(id)}/animatic`),

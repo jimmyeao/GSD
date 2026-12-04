@@ -193,6 +193,15 @@ export class VideoStudio {
         },
       }, 'Duplicate'));
     }
+    if (p.stage === 'done' && !p.handEdited) {
+      out.push(el('button', {
+        class: 'vs-btn', disabled: p.busy, title: 'Reopen the storyboard to rebuild the animatic or render the video again (picks up style changes and improvements)',
+        onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          try { this.project = await videoApi.reopen(p.convId); this._progress(p.convId, '> Storyboard reopened — rebuild the animatic or render again.\n'); this._render(); } catch (err) { this._toast(errorText(err)); ev.currentTarget.disabled = false; }
+        },
+      }, 'Back to storyboard'));
+    }
     if (p.stage === 'done') {
       out.push(el('button', {
         class: 'vs-btn',

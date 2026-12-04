@@ -244,15 +244,26 @@ const TEMPLATES = {
   g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
   mat.map = new T.CanvasTexture(dot);
   const pts = new T.Points(geo, mat);
-  // The crisp logo (same normalised frame as the points: longest side 2, centred).
-  const shapes = (D.shapes ?? []).map((s) => {
-    const sh = new T.Shape(s.outer.map(([x, y]) => new T.Vector2(x * SC, y * SC)));
-    s.holes.forEach((h) => sh.holes.push(new T.Path(h.map(([x, y]) => new T.Vector2(x * SC, y * SC)))));
-    return sh;
-  });
-  const logoMat = new T.MeshBasicMaterial({ color: C(D.logoColor ?? D.pal.accent), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
-  const logo = shapes.length ? new T.Mesh(new T.ShapeGeometry(shapes, 12), logoMat) : null;
-  const ACC = C(D.pal.accent), LOGO_C = C(D.logoColor ?? D.pal.accent);
+  // The final logo, in the accent colour: the smooth anti-aliased matte when we
+  // have it (traced polygons staircase on a small logo), else the traced shapes.
+  // Same normalised frame as the points: longest side 2, centred.
+  const logoMat = new T.MeshBasicMaterial({ color: C(D.pal.accent), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, toneMapped: false });
+  let logo = null;
+  if (D.matte) {
+    const pw = (D.aspect >= 1 ? 2 : 2 * D.aspect) * SC, ph = (D.aspect >= 1 ? 2 / D.aspect : 2) * SC;
+    logo = new T.Mesh(new T.PlaneGeometry(pw, ph), logoMat);
+    new T.TextureLoader().load(D.matte, (tex) => {
+      tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter;
+      logoMat.map = tex; logoMat.needsUpdate = true; draw();
+    });
+  } else if ((D.shapes ?? []).length) {
+    const shapes = D.shapes.map((s) => {
+      const sh = new T.Shape(s.outer.map(([x, y]) => new T.Vector2(x * SC, y * SC)));
+      s.holes.forEach((h) => sh.holes.push(new T.Path(h.map(([x, y]) => new T.Vector2(x * SC, y * SC)))));
+      return sh;
+    });
+    logo = new T.Mesh(new T.ShapeGeometry(shapes, 12), logoMat);
+  }
   const holder = new T.Group(); scene.add(holder);
   if (logo) { logo.position.z = -0.01; holder.add(logo); }
   holder.add(pts);
@@ -276,9 +287,8 @@ const TEMPLATES = {
     }
     geo.attributes.position.needsUpdate = true;
     logoMat.opacity = f;
-    if (logo) mat.color.copy(ACC).lerp(LOGO_C, sm(T0 + TRAVEL * 0.5, SETTLE, t)); // particles take on the logo's colour as they land
-    mat.size = SIZE * (1 - 0.45 * f);
-    mat.opacity = sm(0, 0.35, t) * (1 - 0.7 * f);
+    mat.size = SIZE * (1 - 0.5 * f);
+    mat.opacity = sm(0, 0.35, t) * (1 - f); // particles dissolve into the solid logo (no specks left on its edges)
     const settled = sm(SETTLE, SETTLE + 1.2, t);
     holder.rotation.y = Math.sin(Math.max(0, t - SETTLE) * 0.6) * 0.12 * settled;
   };`,

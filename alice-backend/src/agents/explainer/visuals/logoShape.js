@@ -17,6 +17,7 @@ import { FFMPEG } from '../hyperframesCli.js';
 
 const MAX_SIDE = 320;         // first pass: find where the logo is
 const CROP_SIDE = 640;        // second pass: the logo's own box at this size
+const MATTE_SIDE = 1600;      // the smooth (anti-aliased) logo image for the final frame
 const MIN_LOOP_AREA = 0.0002; // outer loops, of the image area — drops specks but keeps i-dots and full stops
 const MIN_HOLE_AREA = 0.00004; // holes (letter counters are small)
 const MAX_POINTS = 2400;      // across all loops, after simplification
@@ -41,6 +42,49 @@ export function decodeImage(file, maxSide = MAX_SIDE, { ffmpeg = FFMPEG, crop } 
         if (stdout.length !== w * h * 4) return reject(new Error('unexpected decoded size'));
         resolve({ data: stdout, width: w, height: h });
       });
+  });
+}
+
+/** Median border colour of an RGBA image (the background of an opaque logo). */
+function medOf(data, w, h) {
+  const border = [];
+  const px = (i) => [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]];
+  for (let x = 0; x < w; x++) border.push(px(x), px((h - 1) * w + x));
+  for (let y = 0; y < h; y++) border.push(px(y * w), px(y * w + w - 1));
+  return [0, 1, 2].map(c => border.map(p => p[c]).sort((a, b) => a - b)[border.length >> 1]);
+}
+
+/**
+ * Anti-aliased logo matte: white RGB + soft alpha (source alpha, or a ramp on
+ * the distance from the background colour), cropped to `bbox` (fractions) so
+ * it lines up with samplePoints / maskToShapes' normalised frame.
+ */
+export function logoMatte({ data, width: w, height: h }, bg, bbox) {
+  const x0 = Math.max(0, Math.floor(bbox.x * w)), y0 = Math.max(0, Math.floor(bbox.y * h));
+  const x1 = Math.min(w, Math.ceil((bbox.x + bbox.w) * w)), y1 = Math.min(h, Math.ceil((bbox.y + bbox.h) * h));
+  const mw = Math.max(1, x1 - x0), mh = Math.max(1, y1 - y0);
+  const rgba = Buffer.alloc(mw * mh * 4, 255);
+  for (let y = 0; y < mh; y++) {
+    for (let x = 0; x < mw; x++) {
+      const i = ((y + y0) * w + x + x0) * 4;
+      let a;
+      if (!bg) a = data[i + 3];
+      else {
+        const d = Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
+        a = Math.round(255 * Math.min(1, Math.max(0, (d - 40) / 110)));
+      }
+      rgba[(y * mw + x) * 4 + 3] = a;
+    }
+  }
+  return { rgba, width: mw, height: mh };
+}
+
+/** Raw RGBA → PNG file (ffmpeg). */
+export function writePng({ rgba, width, height }, file, { ffmpeg = FFMPEG } = {}) {
+  return new Promise((resolve, reject) => {
+    const p = execFile(ffmpeg, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', '-', '-frames:v', '1', file],
+      { timeout: 30_000 }, (err) => (err ? reject(new Error(`could not write the logo matte: ${String(err.message).slice(0, 160)}`)) : resolve(file)));
+    p.stdin.end(rgba);
   });
 }
 
@@ -76,7 +120,7 @@ export function logoMask({ data, width: w, height: h }) {
   }
   const hex = (v) => Math.round(v).toString(16).padStart(2, '0');
   return {
-    mask, width: w, height: h, coverage: n / (w * h), color: n ? `#${sum.map(v => hex(v / n)).join('')}` : null,
+    mask, width: w, height: h, bg: transparent > w * h * 0.05 ? null : medOf(data, w, h), coverage: n / (w * h), color: n ? `#${sum.map(v => hex(v / n)).join('')}` : null,
     bbox: n ? { x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h } : null,
   };
 }
@@ -254,7 +298,11 @@ export async function traceLogo(file, opts = {}) {
   crop.w = Math.min(1 - crop.x, b.w + 2 * pad);
   crop.h = Math.min(1 - crop.y, b.h + 2 * pad);
   const fine = logoMask(await decodeImage(file, CROP_SIDE, { ...opts, crop }));
-  if (fine.coverage > 0.003) m = fine;
+  let matteCrop = null;
+  if (fine.coverage > 0.003) { m = fine; matteCrop = crop; }
   const { shapes, aspect } = maskToShapes(m);
-  return { shapes, aspect, points: samplePoints(m), color: m.color };
+  // The matte: same crop decoded large (lanczos), so its edges stay smooth on screen.
+  const big = await decodeImage(file, MATTE_SIDE, { ...opts, ...(matteCrop ? { crop: matteCrop } : {}) });
+  const matte = logoMatte(big, m.bg, m.bbox);
+  return { shapes, aspect, points: samplePoints(m), color: m.color, matte };
 }

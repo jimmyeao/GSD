@@ -18,7 +18,9 @@
  * and gpu (Hunyuan3D, run by the render queue while ComfyUI is stopped).
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shell, escRaw, revealTimes } from '../layouts.js';
 import { resolveStyle, headCss, entrance } from '../styles.js';
@@ -26,7 +28,7 @@ import { contrast } from '../themes.js';
 import { SAFE_AREAS } from '../timeline.js';
 import { seedOf } from '../sketch.js';
 import { THREE_TEMPLATES, threeScript } from './threeTemplates.js';
-import { traceLogo } from './logoShape.js';
+import { traceLogo, writePng } from './logoShape.js';
 import { inProject, productPhoto, ensureProductModel } from './productModel.js';
 
 const VENDOR = fileURLToPath(new URL('../../../../data/vendor/three.hf.min.js', import.meta.url));
@@ -65,14 +67,21 @@ export function validateThree(spec, scene = {}) {
  * @param {object} [deps]  injectable for tests: { trace, make3d, hunyuan, memGb }
  */
 export async function prepareThree({ dir, spec, images = [], phase, ensureGpu, onProgress = () => {} }, deps = {}) {
-  const { trace = traceLogo } = deps;
+  const { trace = traceLogo, png = writePng } = deps;
   if (LOGO.includes(spec.template)) {
     if (phase !== 'cpu') return null;
     const logo = images.find(i => i.kind === 'logo');
     if (!logo) throw new Error('no logo is attached to this video');
     onProgress('Tracing the logo for 3D…');
-    const t = await trace(inProject(dir, logo.file));
-    return { shapes: t.shapes, points: t.points, logoColor: t.color, aspect: t.aspect };
+    const src = inProject(dir, logo.file);
+    const t = await trace(src);
+    let matte = null;
+    if (t.matte) { // smooth logo image for the final frame (particles-to-logo)
+      matte = `assets/logo-matte-${createHash('sha1').update(readFileSync(src)).update('matte-v1').digest('hex').slice(0, 12)}.png`;
+      mkdirSync(join(dir, 'assets'), { recursive: true });
+      if (!existsSync(join(dir, matte))) await png(t.matte, join(dir, matte));
+    }
+    return { shapes: t.shapes, points: t.points, logoColor: t.color, aspect: t.aspect, ...(matte ? { matte } : {}) };
   }
   if (spec.template === 'product-turntable') {
     if (phase === 'cpu') {
@@ -111,7 +120,7 @@ export function buildThreeHtml(id, scene, spec, info) {
   const data = {
     id, W, H, top: headH, dur, seed: seedOf(id), items, at,
     pal: { text: st.palette.text, muted: st.palette.muted, accent: st.palette.accent, bg: st.palette.bg, card, light: st.mode === 'light' },
-    ...(LOGO.includes(spec.template) ? { shapes: asset.shapes, points: asset.points, aspect: asset.aspect ?? 1, logoColor: visibleColor(asset.logoColor, st) } : {}),
+    ...(LOGO.includes(spec.template) ? { shapes: asset.shapes, points: asset.points, aspect: asset.aspect ?? 1, logoColor: visibleColor(asset.logoColor, st), matte: ASSET.test(asset.matte ?? '') ? asset.matte : null } : {}),
     ...(spec.template === 'product-turntable' ? { glb: ASSET.test(asset.glb ?? '') ? asset.glb : null, photo: ASSET.test(asset.photo ?? '') ? asset.photo : null } : {}),
   };
   const fs = narrow ? 24 : 30;

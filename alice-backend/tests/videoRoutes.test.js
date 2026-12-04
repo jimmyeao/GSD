@@ -70,6 +70,7 @@ before(async () => {
       },
       trashProject: async (id) => { ops.push(['trash', id]); return { trashed: id }; },
       discardStudioEdits: async (id) => { ops.push(['discard', id]); return projects[id]; },
+      reopenStoryboard: async (id) => { ops.push(['reopen', id]); return projects[id]; },
     },
     start: (userId, convId, action) => started.push({ userId, convId, action }),
     link: (projectId, userId) => `https://studio.test/open?p=${projectId}&u=${userId}`,
@@ -258,6 +259,11 @@ describe('frame-check, duplicate, delete, queue routes', () => {
   it('delete trashes the caller\'s project only', async () => {
     assert.equal((await call('DELETE', '/projects/20')).status, 404);
     assert.deepEqual((await call('DELETE', '/projects/10')).json, { trashed: 10 });
+  });
+  it('reopen runs on the caller\'s project only', async () => {
+    assert.equal((await call('POST', '/projects/20/reopen')).status, 404);
+    assert.equal((await call('POST', '/projects/10/reopen')).status, 200);
+    assert.deepEqual(ops.at(-1), ['reopen', 10]);
   });
   it('discard-edits runs on the caller\'s project only', async () => {
     assert.equal((await call('POST', '/projects/20/discard-edits')).status, 404);

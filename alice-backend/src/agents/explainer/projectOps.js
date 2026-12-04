@@ -97,6 +97,20 @@ export async function discardStudioEdits(convId) {
   });
 }
 
+/**
+ * Send a finished video back to the storyboard (animatic + full render become
+ * available again). Refused while it has Studio hand edits — discarding those
+ * is a separate, explicit choice (discardStudioEdits).
+ */
+export async function reopenStoryboard(convId) {
+  return withProjectLock(convId, async (dir, state) => {
+    reopenForAssets(dir, state, 'the storyboard');
+    state.animaticStale = true;
+    save(dir, state);
+    return view(convId);
+  });
+}
+
 /** Rebuild the draft animatic from the current plan (ui as for handleExplainerTurn). */
 export async function rebuildStoryboard(convId, ui) {
   return withProjectLock(convId, async (dir, state) => {

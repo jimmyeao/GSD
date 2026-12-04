@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { EXPLAINERS_DIR } from '../src/agents/explainer/pipeline.js';
 import {
   readProject, pickSceneAsset, uploadSceneBackground, regenerateSceneAsset, duplicateProject, trashProject, setCritiqueIgnored,
-  updateProjectPlan, discardStudioEdits,
+  updateProjectPlan, discardStudioEdits, reopenStoryboard,
 } from '../src/agents/explainer/projectOps.js';
 import { binKeys, AssetBinError } from '../src/agents/explainer/assetBin.js';
 import { RegenerateError } from '../src/agents/explainer/regenerate.js';
@@ -106,6 +106,17 @@ describe('asset bin operations', () => {
     assert.equal(state(SRC).plan.style, 'neon');
     makeProject(SRC, { stage: 'rendering' });
     await assert.rejects(updateProjectPlan(SRC, { style: 'neon' }), (e) => e.code === 'STAGE');
+  });
+
+  it('a finished video can go back to the storyboard — not over Studio hand edits', async () => {
+    makeProject(SRC, { stage: 'done' });
+    const v = await reopenStoryboard(SRC);
+    assert.equal(v.stage, 'storyboard');
+    assert.equal(state(SRC).animaticStale, true);
+    makeProject(SRC, { stage: 'done', handEdited: true });
+    await assert.rejects(reopenStoryboard(SRC), (e) => e.code === 'STAGE' && /hand edits/.test(e.message));
+    makeProject(SRC, { stage: 'rendering' });
+    await assert.rejects(reopenStoryboard(SRC), (e) => e.code === 'STAGE');
   });
 
   it('discarding Studio edits reopens the storyboard and clears the hand-edit flag', async () => {
