@@ -55,6 +55,15 @@ export function save(dir, state) {
 }
 
 /** Newest mtime of the files Studio edits (composition HTML). */
+/**
+ * The presenter portrait picked in the Video Studio, while it still matches
+ * the plan's presenter description (a new description means a new person).
+ */
+export function pickedPortrait(state) {
+  const p = state.portraitPick;
+  return p?.file && state.plan?.presenter && p.description === state.plan.presenter.description ? p.file : null;
+}
+
 export function compositionMtime(dir) {
   const comps = join(dir, 'compositions');
   const files = [join(dir, 'index.html'), ...(existsSync(comps) ? readdirSync(comps) : []).filter(f => f.endsWith('.html')).map(f => join(dir, 'compositions', f))];
@@ -91,6 +100,13 @@ export function adoptLegacyProject(convId, legacyDirName) {
   return state;
 }
 
+/** Rough full-render time with lip-synced presenter clips (~3.5 GPU min per second of speech, LEAD+TAIL padded). */
+export function presenterMinutes(plan) {
+  const secs = plan.scenes.filter(s => s.type === 'presenter').reduce((t, s) => t + (s.speech ?? '').split(/\s+/).filter(Boolean).length / 2.5 + 1, 0);
+  const mins = Math.round((secs * 3.5 + 10) / 5) * 5;
+  return mins >= 90 ? `about ${Math.round(mins / 30) / 2} hours` : `about ${mins} minutes`;
+}
+
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ').trim() || '—';
 
 /** Scene-by-scene storyboard as a markdown table. */
@@ -114,7 +130,7 @@ export function storyboardMarkdown(plan, slots, ctx) {
     `### Storyboard — ${plan.title}`,
     `~${Math.round(total)}s · ${plan.scenes.length} scenes · style **${STYLES[plan.style]?.label ?? plan.style}** (${STYLES[plan.style]?.description ?? ''}) · accent ${plan.palette.accent}`,
     `_Styles: ${STYLE_IDS.map(id => STYLES[id].label).join(', ')} — say e.g. "make it Editorial" to switch._`,
-    plan.presenter ? `**Presenter:** ${plan.presenter.description} (${plan.presenter.gender ?? 'female'} voice)` : '**Presenter:** none (voiceover only)',
+    plan.presenter ? `**Presenter:** ${plan.presenter.description} (${plan.presenter.gender ?? 'female'} voice; ${plan.scenes.filter(s => s.type === 'presenter').length} lip-synced scene(s), full render ${presenterMinutes(plan)})` : '**Presenter:** none (voiceover only)',
     ...(plan.removedClaims?.length ? [`⚠ Removed claims not found in the brief or website: ${plan.removedClaims.map(c => `"${c}"`).join(', ')} — tell me if any of them are real and I'll put them back.`] : []),
     `**Music:** ${plan.music.prompt}`,
     ...(plan.scenes.some(s => s.effects) ? [`**Effects** (picked from the HyperFrames catalogue${plan.effects?.overlay ? `; whole video: ${plan.effects.overlay}` : ''}) — say e.g. "use a light leak into scene 4" to change them.`] : []),
@@ -280,11 +296,11 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
       state.stage = 'rendering';
       save(dir, state);
       const withPresenter = state.plan.scenes.some(s => s.type === 'presenter');
-      ui.say(`Approved — rendering the full video now (${withPresenter ? 'presenter clips take ~6 min each, so roughly 10-25 minutes' : 'about 4-6 minutes'}).\n\n`);
+      ui.say(`Approved — rendering the full video now (${withPresenter ? `lip-synced presenter clips take ~3-4 min per second of speech, so allow ${presenterMinutes(state.plan)}` : 'about 4-6 minutes'}).\n\n`);
       try {
         const out = await produceVideo(dir, structuredClone(state.plan), state.ctx, {
           voice: state.opts.voice, seed: state.seed, creative: state.opts.creative,
-          pick: picker(state.assetBin, state.plan, dir), userId: ui.userId, convId: Number(convId),
+          pick: picker(state.assetBin, state.plan, dir), portraitFile: pickedPortrait(state), userId: ui.userId, convId: Number(convId),
         }, progress);
         recordUsed(state.assetBin ??= {}, state.plan, out.assets, { voice: out.voice, engine: out.engine });
         state.stage = 'done';
@@ -307,7 +323,9 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
     progress('Revising the storyboard…');
     const previous = currentEffects(state.plan);
     const focusByMedia = new Map(state.plan.scenes.filter(s => s.media && s.focus?.length).map(s => [s.media, s.focus]));
+    const presenterBefore = state.plan.presenter?.description;
     state.plan = await withLLM(() => revisePlan(llm, state.plan, message, planCtx()), { onProgress: progress });
+    if (state.plan.presenter?.description !== presenterBefore) state.portraitFile = null; // a new presenter needs a new portrait
     // Keep "zoom to X, then Y" targets on scenes that still show the same media.
     for (const s of state.plan.scenes) if (s.media && focusByMedia.has(s.media)) s.focus = focusByMedia.get(s.media);
     // Re-review effects: keeps earlier picks unless the feedback (e.g. "use a light leak into scene 4") changes them.

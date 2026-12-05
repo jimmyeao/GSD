@@ -152,3 +152,16 @@
 .vs-media-item { margin: 0; }
 .vs-media-item img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-deep); }
 .vs-media-item figcaption { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Presenter tab */
+.vs-presenter { display: flex; flex-direction: column; gap: 10px; }
+.vs-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.vs-portrait-main { display: block; width: 100%; max-width: 360px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: var(--bg-deep); }
+.vs-portrait-main.round { width: 220px; aspect-ratio: 1; border-radius: 50%; }
+.vs-portrait-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.vs-portrait { padding: 0; border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-deep); cursor: pointer; overflow: hidden; }
+.vs-portrait img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.vs-portrait img.round { aspect-ratio: 1; border-radius: 50%; }
+.vs-portrait.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); cursor: default; }
+.vs-portrait:disabled:not(.active) { opacity: 0.6; cursor: default; }
+.vs-btn.active:disabled { opacity: 1; }

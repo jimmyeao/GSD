@@ -60,6 +60,7 @@ before(async () => {
         return { ...projects[id], plan: { ...projects[id].plan, title: patch.title } };
       },
       pickSceneAsset: async (id, n, asset, file) => { ops.push(['pick', id, n, asset, file]); return projects[id]; },
+      pickPortrait: async (id, file) => { ops.push(['portrait', id, file]); return projects[id]; },
       uploadSceneBackground: async (id, n, image) => { ops.push(['upload', id, n, image?.name]); return projects[id]; },
       setCritiqueIgnored: async (id, scene, index, ignored) => { ops.push(['ignore', id, scene, index, ignored]); return projects[id]; },
       critiqueIssue: (p, scene, index) => p.critique?.findings?.find(f => f.scene === scene)?.issues?.[index] ?? null,
@@ -269,6 +270,20 @@ describe('frame-check, duplicate, delete, queue routes', () => {
     assert.equal((await call('POST', '/projects/20/discard-edits')).status, 404);
     assert.equal((await call('POST', '/projects/10/discard-edits')).status, 200);
     assert.deepEqual(ops.at(-1), ['discard', 10]);
+  });
+  it('presenter portraits: options start a background step, a pick goes to the session, both owner-only', async () => {
+    assert.equal((await call('POST', '/projects/10/portraits')).status, 400); // no presenter
+    projects[10] = project(10, { presenter: { description: 'a man', frame: 'circle', current: 'assets/portrait-aaaaaaaaaaaa.png', picked: false, choices: ['assets/portrait-aaaaaaaaaaaa.png'] } });
+    assert.equal((await call('POST', '/projects/20/portraits')).status, 404);
+    const r = await call('POST', '/projects/10/portraits');
+    assert.equal(r.status, 202);
+    assert.deepEqual(started.at(-1).action, { kind: 'portraits' });
+    assert.equal((await call('POST', '/projects/10/portrait', { body: {} })).status, 400);
+    const pick = await call('POST', '/projects/10/portrait', { body: { file: 'assets/portrait-aaaaaaaaaaaa.png' } });
+    assert.equal(pick.status, 200);
+    assert.deepEqual(ops.at(-1), ['portrait', 10, 'assets/portrait-aaaaaaaaaaaa.png']);
+    assert.equal(pick.json.presenter.currentUrl, '/api/video/projects/10/asset/portrait-aaaaaaaaaaaa.png');
+    assert.deepEqual(pick.json.presenter.choices, [{ file: 'assets/portrait-aaaaaaaaaaaa.png', url: '/api/video/projects/10/asset/portrait-aaaaaaaaaaaa.png' }]);
   });
   it('queue status and cancel', async () => {
     assert.equal((await call('GET', '/queue')).json.jobs[0].own, true);

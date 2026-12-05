@@ -30,6 +30,8 @@ const CAPTION_GAP = 0.35;
 // Presenter panel: the ID-LoRA clip (1280x704) scaled into the right side,
 // leaving the left ~45% for headline/bullets.
 export const PRESENTER_BOX = { right: 80, top: 230, width: 1040, height: 572 };
+// presenter.frame 'circle': a round crop centred where the panel would be.
+export const PRESENTER_CIRCLE = { right: 300, top: 216, size: 600 };
 // Safe text regions handed to the scene writer, by scene type.
 // Each scene's graphics sub-composition is MOUNTED at exactly this box (its
 // canvas is the safe area), so LLM output physically can't cover the
@@ -248,6 +250,7 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts 
   const parts = [];
   const tweens = [];
   const captions = [];
+  const round = plan.presenter?.frame === 'circle' ? ' circle' : '';
 
   plan.scenes.forEach((scene, i) => {
     const slot = slots[i];
@@ -265,13 +268,13 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts 
       if (layer) parts.push(layer);
     }
     if (scene.type === 'presenter' && a.clipFile) {
-      parts.push(`<video id="presenter-${i}" class="clip presenter" src="${esc(a.clipFile)}" playsinline data-has-audio="true" data-volume="1" data-start="${slot.start}" data-duration="${slot.duration}" data-track-index="1"></video>`);
+      parts.push(`<video id="presenter-${i}" class="clip presenter${round}" src="${esc(a.clipFile)}" playsinline data-has-audio="true" data-volume="1" data-start="${slot.start}" data-duration="${slot.duration}" data-track-index="1"></video>`);
     } else if (scene.type === 'presenter') {
       // Draft animatic: presenter clip not generated yet.
       const inner = portraitFile
         ? `<img id="pph-img-${i}" src="${esc(portraitFile)}" alt="" />`
         : `<div class="pph-card"><div class="pph-head"></div><div class="pph-body"></div><div class="pph-label"><div class="pph-tag">PRESENTER</div><div>${esc(plan.presenter?.description ?? '').slice(0, 140)}</div></div></div>`;
-      parts.push(`<div id="presenter-${i}" class="clip presenter pph" data-start="${slot.start}" data-duration="${slot.duration}" data-track-index="1">${inner}</div>`);
+      parts.push(`<div id="presenter-${i}" class="clip presenter pph${round}" data-start="${slot.start}" data-duration="${slot.duration}" data-track-index="1">${inner}</div>`);
     }
     const area = SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
     parts.push(`<div id="g-${i}" class="gfx" style="left: ${area.x}px; top: ${area.y}px; width: ${area.width}px; height: ${area.height}px;" data-composition-id="scene-${i}" data-composition-src="compositions/scene-${i}.html" data-start="${slot.start}" data-duration="${held}" data-track-index="2" data-width="${area.width}" data-height="${area.height}"></div>`);
@@ -334,6 +337,7 @@ ${overlay.css}
   .shade { position: absolute; inset: 0; background: ${shade}; }
   .presenter { position: absolute; right: ${PRESENTER_BOX.right}px; top: ${PRESENTER_BOX.top}px; width: ${PRESENTER_BOX.width}px; height: ${PRESENTER_BOX.height}px;
     object-fit: cover; border-radius: ${st.panel.radius}px; box-shadow: ${st.panel.shadow}; border: ${panelBorder(st)}; }
+  .presenter.circle { right: ${PRESENTER_CIRCLE.right}px; top: ${PRESENTER_CIRCLE.top}px; width: ${PRESENTER_CIRCLE.size}px; height: ${PRESENTER_CIRCLE.size}px; border-radius: 50%; }
   .gfx { position: absolute; overflow: hidden; }
   .pph { overflow: hidden; background: #20242e; }
   .pph img { width: 100%; height: 100%; object-fit: cover; display: block; }

@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from '../../config.js';
 import { videoQueue } from '../../services/videoQueue.js';
 import { LLMUnavailableError, complete } from '../llmClient.js';
-import { planExplainer } from './planner.js';
+import { planExplainer, presenterFrame } from './planner.js';
 import { voicePhase, comfyPhase, presenterPhase, backgroundFile } from './assets.js';
 import { focusPhase } from './focus.js';
 import { captureSite, harvestCapture } from './capture.js';
@@ -258,6 +258,7 @@ export async function critiqueCreativeScenes(dir, plan, assets, slots, scenes, {
  */
 export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick = () => null } = {}, onProgress = () => {}) {
   migratePlan(plan);
+  if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
   const { assets, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   await focusPhase(dir, plan, assets, { onProgress });
   for (const [i, scene] of plan.scenes.entries()) {
@@ -282,7 +283,7 @@ export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick =
 /**
  * Full render of an approved plan, through the process-wide render queue
  * (services/videoQueue.js) so concurrent renders share one ComfyUI session.
- * @param {object} o  { voice, seed, creative, pick (assetBin.picker), userId, convId (queue status), queue }
+ * @param {object} o  { voice, seed, creative, pick (assetBin.picker), portraitFile (picked portrait), userId, convId (queue status), queue }
  * @returns {Promise<{file, warnings, scenes, portraitFile, assets, voice, engine}>}
  */
 export async function produceVideo(dir, plan, ctx, o = {}, onProgress = () => {}) {
@@ -290,8 +291,9 @@ export async function produceVideo(dir, plan, ctx, o = {}, onProgress = () => {}
   return queue.run({ label: plan.title, userId: o.userId, convId: o.convId, onProgress }, (gpu) => renderVideo(dir, plan, ctx, { ...o, gpu }, onProgress));
 }
 
-async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu, pick = () => null }, onProgress) {
+async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu, pick = () => null, portraitFile = null }, onProgress) {
   migratePlan(plan);
+  if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
   const { assets, voiceRefFile, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   // Before ComfyUI starts: the vision model needs ~15 GB (cached after the animatic).
   await focusPhase(dir, plan, assets, { onProgress });
@@ -305,7 +307,7 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
   let durations;
   const media = await gpu.comfy(async (ensureLocal) => {
     const m = await comfyPhase(dir, plan, assets, {
-      endpoint: config.models.comfyui.endpoint, ensureLocal, voiceRefFile, musicSeconds, seed, onProgress, pick, presenters: true,
+      endpoint: config.models.comfyui.endpoint, ensureLocal, voiceRefFile, musicSeconds, seed, onProgress, pick, presenters: true, portraitFile,
     });
     // GPU visual kinds (Blender clips, Hunyuan3D models) run in this same slot,
     // where the LLM is paused: vLLM died with a CUDA illegal-memory-access while
@@ -394,6 +396,7 @@ export async function runExplainerPipeline(id, opts, onProgress = () => {}) {
 export async function recomposeExplainer(id, onProgress = () => {}) {
   const dir = projectDir(id);
   const plan = migratePlan(JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8')));
+  if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
   const { assets, musicFile, logoFile } = JSON.parse(readFileSync(join(dir, 'assets.json'), 'utf8'));
   writeComposition(dir, plan, assets, { musicFile, logoFile: logoFile && existsSync(join(dir, logoFile)) ? logoFile : undefined });
   onProgress('Rendering video…');

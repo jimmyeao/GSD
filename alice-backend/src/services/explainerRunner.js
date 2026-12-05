@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { stmts } from '../db.js';
 import { handleExplainerTurn } from '../agents/explainer/session.js';
-import { rebuildStoryboard, regenerateSceneAsset, addProjectImages } from '../agents/explainer/projectOps.js';
+import { rebuildStoryboard, regenerateSceneAsset, addProjectImages, generatePortraitOptions } from '../agents/explainer/projectOps.js';
 import { EXPLAINERS_DIR } from '../agents/explainer/pipeline.js';
 import { studioLink } from '../agents/explainer/studio.js';
 import { saveAsset, assetUrl } from './assetStore.js';
@@ -68,11 +68,13 @@ export async function runExplainerTurn({ userId, convId, message, images = [], o
  *   { kind: 'animatic' }                       — rebuild the storyboard animatic from the edited plan
  *   { kind: 'regenerate', scene, asset }       — new background / presenter clip / voice take for one scene
  *   { kind: 'images', images }                 — add images to the project's media library
+ *   { kind: 'portraits' }                      — generate presenter portrait options
  */
 const STEPS = {
   animatic: (convId, ui) => rebuildStoryboard(convId, ui),
   regenerate: (convId, ui, a) => regenerateSceneAsset(convId, a.scene, a.asset, ui),
   images: (convId, ui, a) => addProjectImages(convId, a.images, ui),
+  portraits: (convId, ui) => generatePortraitOptions(convId, ui),
 };
 
 export function startStudioAction(userId, convId, action) {

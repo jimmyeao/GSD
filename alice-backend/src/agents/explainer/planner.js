@@ -154,6 +154,9 @@ export async function askQuestions(llm, ctx, { completeFn = complete } = {}) {
  * Apply the client's storyboard feedback: same schema, full plan back.
  */
 export async function revisePlan(llm, plan, feedback, ctx, { completeFn = complete } = {}) {
+  // The presenter-scene budget is a default for the first draft. A revision
+  // follows the client ("use the presenter on every scene"), so it is lifted here.
+  ctx = { ...ctx, presenter: true, maxPresenterScenes: MAX_SCENES };
   const base = buildPlannerPrompt(ctx);
   const messages = [
     base[0],
@@ -333,8 +336,49 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
   if (!plan.scenes.some(s => s.speech)) throw new Error('plan has no spoken scenes');
   if (plan.scenes[0].type !== 'title') plan.scenes.unshift({ type: 'title', layout: 'title', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline scales up and fades in', sfx: 'soft whoosh', visual: { kind: DEFAULT_VISUAL, spec: {} } });
   if (plan.scenes.at(-1).type !== 'outro') plan.scenes.push({ type: 'outro', layout: 'cta', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline fades in', sfx: '', visual: { kind: DEFAULT_VISUAL, spec: {} } });
-  if (presenterCount > 0) plan.presenter = { description: presenterDesc, gender: presenterGender };
+  // A frame the plan already has (e.g. the current storyboard echoed back by a revision) is kept.
+  const frame = ['box', 'circle'].includes(raw.presenter?.frame) && !CIRCLE.test(presenterDesc) ? { frame: raw.presenter.frame } : {};
+  if (presenterCount > 0) plan.presenter = presenterFrame({ description: presenterDesc, gender: presenterGender, ...frame });
   return plan;
+}
+
+const CIRCLE = /\b(circle|circular)\b|\bround (frame|overlay|crop|bubble|mask|avatar|window)\b/i;
+
+/**
+ * How the presenter appears: frame 'box' (the style's panel) or 'circle'.
+ * Asking for "a face in a circular overlay" in the description is a layout
+ * request, not part of the person — left in, the portrait model PAINTS a
+ * circle into the photo, which then sits in the rectangular panel. Those
+ * clauses move to `frame` and leave the description. Idempotent.
+ */
+export function presenterFrame(presenter) {
+  if (!presenter?.description || presenter.frame === 'box' || presenter.frame === 'circle') return presenter;
+  const clauses = presenter.description.split(/\s*[,;]\s*/);
+  const kept = clauses.filter(c => !CIRCLE.test(c));
+  const circle = kept.length < clauses.length;
+  return { ...presenter, description: (kept.join(', ') || presenter.description).slice(0, 400), frame: circle ? 'circle' : 'box' };
+}
+
+const TO_FEMALE = { man: 'woman', men: 'women', male: 'female', gentleman: 'woman', guy: 'woman', boy: 'girl', he: 'she', him: 'her', his: 'her', himself: 'herself', businessman: 'businesswoman', father: 'mother', husband: 'wife', mr: 'ms' };
+const TO_MALE = { woman: 'man', women: 'men', female: 'male', lady: 'man', girl: 'boy', she: 'he', her: 'his', hers: 'his', herself: 'himself', businesswoman: 'businessman', mother: 'father', wife: 'husband', ms: 'mr', mrs: 'mr' };
+const FACIAL_HAIR = /\b(beard|bearded|moustache|mustache|stubble|goatee)\b/i;
+
+/**
+ * The same presenter as a woman or a man: gendered words in the description
+ * swap (facial hair goes for a woman) and `gender` (which picks the
+ * narration voice, assets.pickVoice) follows. Unchanged if already that gender.
+ */
+export function presenterGender(presenter, gender) {
+  if (!presenter?.description || presenter.gender === gender) return { ...presenter, gender };
+  const map = gender === 'female' ? TO_FEMALE : TO_MALE;
+  let d = presenter.description.split(/\s*[,;]\s*/).filter(c => gender === 'male' || !FACIAL_HAIR.test(c)).join(', ');
+  d = d.replace(/\b[A-Za-z]+\b/g, (w) => {
+    const to = map[w.toLowerCase()];
+    return !to ? w : w[0] === w[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to;
+  });
+  const said = gender === 'female' ? /\b(woman|women|she|her|girl)\b/i : /\b(man|men|he|his|boy)\b/i;
+  if (!said.test(d)) d = `${gender === 'female' ? 'a woman' : 'a man'}, ${d}`;
+  return { ...presenter, description: d.slice(0, 400), gender };
 }
 
 /**

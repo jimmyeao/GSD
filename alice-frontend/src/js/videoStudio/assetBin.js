@@ -12,7 +12,7 @@ const KIND_LABEL = { background: 'AI background', presenter: 'Presenter clip', v
 const SOURCE_LABEL = { auto: 'made by the pipeline', regenerated: 'regenerated', upload: 'your upload' };
 const REGEN_HINT = {
   background: 'New Krea 2 image (GPU, ~1 min; queued with renders)',
-  presenter: 'New LTX take with another seed (GPU, ~6 min)',
+  presenter: 'New lip-synced take with another seed (GPU, several minutes)',
   voice: 'New VoxCPM2 take',
 };
 

@@ -10,12 +10,14 @@
 
 import { existsSync, statSync, cpSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { load, save, isBusy, checkConv, withProjectLock, showStoryboard, hasStudioEdits, compositionMtime } from './session.js';
+import { load, save, isBusy, checkConv, withProjectLock, showStoryboard, hasStudioEdits, compositionMtime, pickedPortrait } from './session.js';
 import { EXPLAINERS_DIR, projectDir, addImages, validateImages } from './pipeline.js';
 import { assertRuntime } from './hyperframesCli.js';
 import { applyPlanEdit, PlanEditError } from './planEdit.js';
 import { sceneBins, addVersion, setPick, picker, binKeys, BIN_KINDS, AssetBinError } from './assetBin.js';
 import { regenerateAsset, uploadBackground, regenerable } from './regenerate.js';
+import { newPortraits, portraitChoices, addPortraitChoices } from './portraits.js';
+import { presenterFrame } from './planner.js';
 import { videoQueue } from '../../services/videoQueue.js';
 
 export { isBusy };
@@ -44,8 +46,18 @@ export function readProject(convId) {
     images: mediaLibrary(state),
     bins: plan ? sceneBins(state.assetBin, plan, dir, o.voice) : [],
     regenerable: plan ? plan.scenes.map((_, i) => regenerable(plan, i, { portraitFile: state.portraitFile })) : [],
+    presenter: presenterView(state, dir),
     updatedAt: statSync(join(dir, 'state.json')).mtimeMs,
   };
+}
+
+/** The presenter panel: frame, the portrait in use and the generated options. */
+function presenterView(state, dir) {
+  if (!state.plan?.presenter) return null;
+  const p = presenterFrame(state.plan.presenter);
+  const picked = pickedPortrait(state);
+  const current = picked ?? (state.portraitFile && existsSync(join(dir, state.portraitFile)) ? state.portraitFile : null);
+  return { description: p.description, gender: p.gender ?? null, frame: p.frame, current, picked: !!picked, choices: portraitChoices(state, dir) };
 }
 
 // readProject() reports busy=true while the caller holds the lock; report the state after the change instead.
@@ -74,6 +86,8 @@ export async function updateProjectPlan(convId, { discardStudioEdits = false, ..
   return withProjectLock(convId, async (dir, state) => {
     const plan = applyPlanEdit(state.plan, patch, { media: state.ctx?.images ?? [] }); // validate before reopening
     reopenForAssets(dir, state, 'the storyboard', { discardStudioEdits: discardStudioEdits === true });
+    // A different presenter (e.g. switched to a woman) needs a new portrait.
+    if (plan.presenter?.description !== state.plan.presenter?.description) state.portraitFile = null;
     state.plan = plan;
     state.animaticStale = true;
     save(dir, state);
@@ -241,5 +255,36 @@ export async function trashProject(convId) {
     mkdirSync(trash, { recursive: true });
     renameSync(dir, join(trash, `${checkConv(convId)}-${Date.now()}`));
     return { trashed: Number(convId) };
+  });
+}
+
+/** Generate presenter portrait options (Krea 2, queued with the renders); they're listed, not picked. */
+export async function generatePortraitOptions(convId, ui, { queue = videoQueue, make = newPortraits } = {}) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (!state.plan?.presenter) throw new AssetBinError('this video has no presenter');
+    if (state.stage === 'rendering') throw stageError('the full render is running — try again when it finishes');
+    const plan = { ...state.plan, presenter: presenterFrame(state.plan.presenter) };
+    const files = await queue.run({ label: `${plan.title} — presenter portraits`, userId: ui.userId, convId: Number(convId), onProgress: (m) => ui.progress(m) },
+      (gpu) => make(dir, plan, { gpu, onProgress: (m) => ui.progress(m) }));
+    state.plan.presenter = plan.presenter; // the frame request moves out of the description (see presenterFrame)
+    addPortraitChoices(state, files);
+    save(dir, state);
+    ui.say(`${files.length} presenter portrait options are ready — pick one on the Video page (Presenter panel). It's used for every presenter clip in the next render.`);
+    return view(convId);
+  });
+}
+
+/** Use one of the listed portraits for every presenter clip (next render). */
+export async function pickPortrait(convId, file) {
+  return withProjectLock(convId, async (dir, state) => {
+    if (!state.plan?.presenter) throw new AssetBinError('this video has no presenter');
+    state.plan.presenter = presenterFrame(state.plan.presenter);
+    if (!portraitChoices(state, dir).includes(file)) throw new AssetBinError('that portrait is not one of this video\'s options');
+    reopenForAssets(dir, state, 'the presenter');
+    state.portraitPick = { file, description: state.plan.presenter.description };
+    state.portraitFile = file;
+    state.animaticStale = true;
+    save(dir, state);
+    return view(convId);
   });
 }

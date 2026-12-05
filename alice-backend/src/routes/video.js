@@ -76,6 +76,7 @@ const withMedia = (p) => {
     ...p,
     media: Object.fromEntries(Object.entries(MEDIA).filter(([k]) => p.files[k]).map(([k]) => [k, `/api/video/projects/${p.convId}/media/${k}${p.fileTimes?.[k] ? `?v=${p.fileTimes[k]}` : ''}`])),
     images: (p.images ?? []).map(m => ({ ...m, url: url(m.file) })),
+    presenter: p.presenter && { ...p.presenter, currentUrl: url(p.presenter.current), choices: (p.presenter.choices ?? []).map(file => ({ file, url: url(file) })) },
     bins: (p.bins ?? []).map(b => Object.fromEntries(Object.entries(b).map(([kind, e]) => [kind, e && {
       ...e, currentUrl: url(e.current), versions: e.versions.map(v => ({ ...v, url: url(v.file) })),
     }]))),
@@ -243,6 +244,25 @@ export function createVideoRouter({
       db.deleteConversation.run(convId, req.user.id);
       sendError(res, err, 'duplicate the video');
     }
+  });
+
+  // ── presenter portrait ─────────────────────────────────────────────
+  router.post('/projects/:id/portraits', (req, res) => {
+    const p = owned(req, res);
+    if (!p) return;
+    if (!p.presenter) return res.status(400).json({ error: 'this video has no presenter' });
+    if (p.busy) return busy(res);
+    start(req.user.id, p.convId, { kind: 'portraits' });
+    res.status(202).json({ started: 'portraits' });
+  });
+
+  router.post('/projects/:id/portrait', async (req, res) => {
+    const p = owned(req, res);
+    if (!p) return;
+    const file = req.body?.file;
+    if (typeof file !== 'string' || !file) return res.status(400).json({ error: 'file is required' });
+    if (p.busy) return busy(res);
+    try { res.json(withMedia(await session.pickPortrait(p.convId, file))); } catch (err) { sendError(res, err, 'pick that portrait'); }
   });
 
   router.post('/projects/:id/reopen', async (req, res) => {

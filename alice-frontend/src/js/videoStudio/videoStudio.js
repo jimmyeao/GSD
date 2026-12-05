@@ -15,6 +15,7 @@ import { renderProjectList } from './projectList.js';
 import { renderPreview } from './previewPlayer.js';
 import { renderStoryboard } from './storyboard.js';
 import { renderStylePicker } from './stylePicker.js';
+import { renderPresenterPanel } from './presenterPanel.js';
 import { renderQueuePanel } from './renderPanel.js';
 
 const LOG_LINES = 200;
@@ -79,7 +80,8 @@ export class VideoStudio {
       el('h2', { title: p.brief }, p.title || 'Untitled'),
       el('span', { class: `vs-stage vs-stage-${p.stage}` }, p.busy ? 'Working…' : (STAGES[p.stage] ?? p.stage)),
       el('div', { class: 'spacer' }), this._actions(p));
-    const tabs = el('div', { class: 'vs-tabs' }, [['storyboard', 'Storyboard'], ['style', 'Style']].map(([k, label]) =>
+    if (this.tab === 'presenter' && !p.presenter) this.tab = 'storyboard';
+    const tabs = el('div', { class: 'vs-tabs' }, [['storyboard', 'Storyboard'], ['style', 'Style'], p.presenter ? ['presenter', 'Presenter'] : null].filter(Boolean).map(([k, label]) =>
       el('button', { class: `vs-tab${this.tab === k ? ' active' : ''}`, onclick: () => { this.tab = k; this._render(); } }, label)));
     // Calls that return the updated project re-render in place; background steps (202) log and reload.
     const update = async (call) => {
@@ -102,7 +104,14 @@ export class VideoStudio {
       : update(videoApi.critique(p.convId, scene, index, action)));
     const pane = !p.plan
       ? el('div', { class: 'vs-muted' }, 'No storyboard yet — answer the questions in the Revise box (or in the chat).')
-      : this.tab === 'style' ? renderStylePicker(p, { onApply: edit }) : renderStoryboard(p, { onSave: edit, assets });
+      : this.tab === 'style' ? renderStylePicker(p, { onApply: edit })
+        : this.tab === 'presenter' ? renderPresenterPanel(p, {
+          onGender: (gender) => edit({ presenterGender: gender }),
+          onFrame: (frame) => edit({ presenterFrame: frame }),
+          onGenerate: () => step(videoApi.portraits(p.convId), 'Generating presenter portrait options'),
+          onPick: (file) => update(videoApi.pickPortrait(p.convId, file)),
+        })
+          : renderStoryboard(p, { onSave: edit, assets });
     const queue = p.stage === 'rendering' || p.busy ? renderQueuePanel(p, { onCancelled: () => this.open(p.convId) }) : null;
     clear(this.root).append(top, el('div', { class: 'vs-body' },
       el('div', { class: 'vs-left' }, queue, this._handEdits(p), renderPreview(p, { onCritique }), this._mediaPanel(p, step), this._revise(p), this._logPanel()),

@@ -6,6 +6,7 @@
  *
  * Patch shape (every field optional):
  *   { title, style, theme: {palette, fonts} | null, accent: "#rrggbb",
+ *     presenterFrame: "box" | "circle", presenterGender: "female" | "male",
  *     order: [scene indices]          // reorder / drop middle scenes
  *     scenes: { "<index>": { speech, headline, bullets, layout, steps, stat,
  *                            compare, image_prompt, visual, media } } }
@@ -15,7 +16,7 @@
  * Title and outro stay first and last, and keep their layouts.
  */
 
-import { str, clampWords, MAX_SPEECH_WORDS } from './planner.js';
+import { str, clampWords, MAX_SPEECH_WORDS, presenterFrame, presenterGender } from './planner.js';
 import { LAYOUTS } from './layouts.js';
 import { STYLE_IDS } from './styles.js';
 import { normalizeTheme } from './themes.js';
@@ -99,6 +100,16 @@ export function applyPlanEdit(plan, patch, { media = [] } = {}) {
   if ('accent' in patch) {
     if (!HEX.test(patch.accent ?? '')) fail('accent must be #rrggbb');
     next.palette = { ...next.palette, accent: patch.accent.toLowerCase() };
+  }
+  if ('presenterFrame' in patch) {
+    if (!next.presenter) fail('this video has no presenter');
+    if (!['box', 'circle'].includes(patch.presenterFrame)) fail('presenterFrame must be "box" or "circle"');
+    next.presenter = { ...presenterFrame(next.presenter), frame: patch.presenterFrame };
+  }
+  if ('presenterGender' in patch) {
+    if (!next.presenter) fail('this video has no presenter');
+    if (!['female', 'male'].includes(patch.presenterGender)) fail('presenterGender must be "female" or "male"');
+    next.presenter = presenterGender(presenterFrame(next.presenter), patch.presenterGender);
   }
   if ('scenes' in patch) {
     if (!patch.scenes || typeof patch.scenes !== 'object' || Array.isArray(patch.scenes)) fail('scenes must be an object keyed by scene index');

@@ -2,11 +2,13 @@
  * Media generation for the explainer pipeline, using Alice's own models:
  *   voice      VoxCPM2 cloned voice (voxcpm-tts service, Kokoro fallback) —
  *              narration + a ~5s voice sample the presenter clips clone
- *   portrait   Krea 2 — one presenter image, reused for every clip
+ *   portrait   Krea 2 — one presenter image (or the one picked in the
+ *              Video Studio from generated options), reused for every clip
  *   images     Krea 2 — narrated-scene backgrounds (skipped for scenes
  *              showing an attached screenshot)
- *   presenter  LTX-2.3 ID-LoRA — talking-head clips (speech generated,
- *              voice cloned from the Kokoro sample; see talkingHeadClient.js)
+ *   presenter  Wan2.2 S2V — talking-head clips lip-synced to the scene's
+ *              narration (lipSync.js); EXPLAINER_PRESENTER_ENGINE=ltx uses
+ *              LTX-2.3 ID-LoRA instead (speaks in a clone of the voice sample)
  *   music      ACE-Step 1.5 — instrumental bed sized to the final timeline
  *   sfx        Stable Audio 3 — transition sounds
  *
@@ -31,6 +33,7 @@ import { textToSpeech } from '../../services/ttsService.js';
 import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload, voxcpmStyle } from '../../services/voxcpmClient.js';
 import { generateImage } from '../comfyClient.js';
 import { generateTalkingHead } from '../talkingHeadClient.js';
+import { lipSyncClip } from './lipSync.js';
 import { generateMusic, generateSfx } from '../musicClient.js';
 import { probeDuration, transcribe } from './hyperframesCli.js';
 import { loadLexicon, lexiconFor, applyPronunciations, wordsToCheck, mispronunciation } from './pronounce.js';
@@ -209,15 +212,20 @@ async function cached(dir, rel, make) {
   return rel;
 }
 
+// 's2v' (default): Wan2.2 S2V lip-synced to the narration — one voice for the whole video.
+// 'ltx': LTX-2.3 ID-LoRA, which speaks the line in a clone of the voice sample.
+export const PRESENTER_ENGINE = process.env.EXPLAINER_PRESENTER_ENGINE === 'ltx' ? 'ltx' : 's2v';
+
 /**
- * Presenter clips (LTX-2.3 ID-LoRA) on one worker. Mutates assets
+ * Presenter clips (Wan2.2 S2V, or LTX-2.3 ID-LoRA) on one worker. Mutates assets
  * (clipFile/clipDur). Returns the scene indexes that failed, so the caller
  * can retry them elsewhere (e.g. a remote worker went away mid-batch).
  */
-export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, workerName = 'local', portraitFile, voiceRefFile, seed, onProgress = () => {}, only, pick = () => null }) {
+export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, workerName = 'local', portraitFile, voiceRefFile, seed, onProgress = () => {}, only, pick = () => null, engine = PRESENTER_ENGINE }) {
   const failed = [];
   const portrait = { name: `portrait-${seed}.png`, dataUrl: dataUrl(readFileSync(join(dir, portraitFile)), 'image/png') };
-  const voiceRef = { name: `voiceref-${seed}.wav`, dataUrl: dataUrl(readFileSync(join(dir, voiceRefFile)), 'audio/wav') };
+  // LTX clones this sample; S2V uses each scene's own voice take instead.
+  const voiceRef = engine === 'ltx' ? { name: `voiceref-${seed}.wav`, dataUrl: dataUrl(readFileSync(join(dir, voiceRefFile)), 'audio/wav') } : null;
   const live = (only ?? plan.scenes.map((s, i) => (s.type === 'presenter' ? i : -1))).filter(i => i >= 0 && plan.scenes[i].type === 'presenter');
   const lexicon = loadLexicon(plan.pronunciations);
   for (const [k, i] of live.entries()) {
@@ -230,9 +238,18 @@ export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, worker
       assets[i].clipDur = await probeDuration(join(dir, picked));
       continue;
     }
-    const rel = `assets/presenter-${assetKey(assets[i].presenterSpoken, plan.presenter.description, assets[i].clipSeconds, seed, voiceRefFile)}.mp4`;
-    onProgress(existsSync(join(dir, rel)) ? `Presenter clip ${k + 1}/${live.length} (unchanged, reused)` : `Presenter clip ${k + 1}/${live.length} (${assets[i].clipSeconds}s) on ${workerName}…`);
+    const s2v = engine === 's2v';
+    const rel = s2v
+      ? `assets/presenter-${assetKey('s2v', assets[i].ttsFile, portraitFile, plan.presenter.description, seed)}.mp4`
+      : `assets/presenter-${assetKey(assets[i].presenterSpoken, plan.presenter.description, assets[i].clipSeconds, seed, voiceRefFile)}.mp4`;
+    onProgress(existsSync(join(dir, rel)) ? `Presenter clip ${k + 1}/${live.length} (unchanged, reused)` : `Presenter clip ${k + 1}/${live.length} (${assets[i].clipSeconds}s${s2v ? ', lip-synced to the narration' : ''}) on ${workerName}…`);
     try {
+      if (s2v) {
+        // Driven by the scene's own voice take, so it sounds like every other scene.
+        assets[i].clipFile = await lipSyncClip(dir, rel, { portraitFile, ttsFile: assets[i].ttsFile, description: plan.presenter.description, seed, endpoint, onProgress, fetchOutput: fetchComfyOutput });
+        assets[i].clipDur = await probeDuration(join(dir, assets[i].clipFile));
+        continue;
+      }
       // LTX generates the speech itself, so check the brand name here too
       // (one retry with the next seed — each take is ~2 min).
       const checks = wordsToCheck(scene.speech, lexicon);
@@ -266,9 +283,10 @@ export async function presenterPhase(dir, plan, assets, { endpoint, ckpt, worker
  * @param {number} musicSeconds  final timeline length (known before this phase)
  * @param {(portraitFile:string)=>void} onPortrait  called once the portrait exists (remote presenter clips start then)
  * @param {boolean} presenters  also make presenter clips here (local GPU)
+ * @param {string} portraitFile  the portrait picked in the Video Studio (else one is generated)
  * @returns {{musicFile?: string, portraitFile?: string, warnings: string[]}}
  */
-export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = async () => {}, voiceRefFile, musicSeconds, seed, onProgress = () => {}, presenters = true, onPortrait = () => {}, pick = () => null }) {
+export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = async () => {}, voiceRefFile, musicSeconds, seed, onProgress = () => {}, presenters = true, onPortrait = () => {}, pick = () => null, portraitFile: chosen = null }) {
   const warnings = [];
   const warn = (msg) => { warnings.push(msg); onProgress(`⚠ ${msg}`); };
   const presenterIdx = () => plan.scenes.map((s, i) => (s.type === 'presenter' ? i : -1)).filter(i => i >= 0);
@@ -277,9 +295,9 @@ export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = as
   // ── Krea 2: portrait + narrated backgrounds ─────────────────────────
   let portraitFile;
   if (presenterIdx().length) {
-    onProgress('Presenter portrait…');
+    onProgress(chosen ? 'Presenter portrait (your pick)' : 'Presenter portrait…');
     try {
-      portraitFile = await cached(dir, `assets/portrait-${assetKey(plan.presenter.description, seed)}.png`, () => make(async () =>
+      portraitFile = chosen && existsSync(join(dir, chosen)) ? chosen : await cached(dir, `assets/portrait-${assetKey(plan.presenter.description, seed)}.png`, () => make(async () =>
         fetchComfyOutput(endpoint, await generateImage(endpoint, portraitPrompt(plan.presenter.description), '', 600_000, 'krea2', 'landscape'))));
       onPortrait(portraitFile);
     } catch (err) {
