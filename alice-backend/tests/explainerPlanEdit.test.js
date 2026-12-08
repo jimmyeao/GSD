@@ -94,7 +94,7 @@ describe('scene media (media library)', () => {
     const no = (patch, re) => assert.throws(() => edit(patch), (e) => e instanceof PlanEditError && re.test(e.message));
     no({ scenes: { 1: { media: 'img9' } } }, /unknown image/);
     no({ scenes: { 1: { media: 'logo1' } } }, /unknown image/);
-    no({ scenes: { 0: { media: 'img2' } } }, /only narrated/);
+    no({ scenes: { 0: { media: 'img2' } } }, /title and outro/);
     no({ scenes: { 1: { media: 'img1' } } }, /one scene only/);
     // Moving the image from scene 2 to scene 1 in one patch is fine.
     assert.equal(edit({ scenes: { 1: { media: 'img1' }, 2: { media: '' } } }).scenes[1].media, 'img1');

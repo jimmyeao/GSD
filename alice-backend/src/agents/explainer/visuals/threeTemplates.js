@@ -108,10 +108,12 @@ const CLOSE = `
         }
       });
     }
-    const z = m > EDGE ? Math.max(0.5, EDGE / m) : 1;
+    // Zoom out when anything would clip; zoom IN (up to 1.35x) when the content
+    // sits small in its canvas, so 3D fills the space it was given.
+    const z = m > EDGE ? Math.max(0.5, EDGE / m) : m > 0 && m < EDGE * 0.8 ? Math.min(1.35, EDGE * 0.92 / m) : 1;
     cam.zoom = z; cam.updateProjectionMatrix();
-    // Labels sized from on-screen geometry (inline px) shrink with it.
-    if (z < 1) labs.forEach((el) => ['width', 'fontSize'].forEach((p) => { const v = parseFloat(el.style[p]); if (v) el.style[p] = Math.round(v * z) + 'px'; }));
+    // Labels sized from on-screen geometry (inline px) scale with it.
+    if (z !== 1) labs.forEach((el) => ['width', 'fontSize'].forEach((p) => { const v = parseFloat(el.style[p]); if (v) el.style[p] = Math.round(v * z) + 'px'; }));
     window.__hfThreeFit = Object.assign(window.__hfThreeFit || {}, { [D.id]: { zoom: Math.round(z * 1000) / 1000, clipped: m * z > EDGE + 1e-6 } });
   }
   tl.to(S, { t: D.dur, duration: D.dur, ease: 'none', onUpdate: draw }, 0);

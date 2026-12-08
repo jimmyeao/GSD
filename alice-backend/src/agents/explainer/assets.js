@@ -70,6 +70,8 @@ export function presenterVisual(description) {
 export const assetKey = (...parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 12);
 /** Where a narrated scene's generated background is cached (by prompt). */
 export const backgroundFile = (imagePrompt) => `assets/bg-${assetKey(`${imagePrompt}${BACKGROUND_SUFFIX}`)}.png`;
+/** The video's one backdrop image (plan.world.prompt, continuity.js), or null for the style's ambient look. */
+export const worldImageFile = (plan) => (plan.world?.prompt ? `assets/world-${assetKey(`${plan.world.prompt}${BACKGROUND_SUFFIX}`)}.png` : null);
 const dataUrl = (buf, mime) => `data:${mime};base64,${buf.toString('base64')}`;
 
 export async function fetchComfyOutput(endpoint, out) {
@@ -292,7 +294,7 @@ export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = as
   const presenterIdx = () => plan.scenes.map((s, i) => (s.type === 'presenter' ? i : -1)).filter(i => i >= 0);
   const make = async (fn) => { await ensureLocal(); return fn(); };
 
-  // ── Krea 2: portrait + narrated backgrounds ─────────────────────────
+  // ── Krea 2: portrait + the world backdrop ───────────────────────────
   let portraitFile;
   if (presenterIdx().length) {
     onProgress(chosen ? 'Presenter portrait (your pick)' : 'Presenter portrait…');
@@ -305,17 +307,17 @@ export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = as
       presenterIdx().forEach(i => demote(plan, assets, i));
     }
   }
-  const backgrounds = plan.scenes.map((s, i) => (s.type === 'narrated' && s.image_prompt && !assets[i].mediaFile ? i : -1)).filter(i => i >= 0);
-  for (const [k, i] of backgrounds.entries()) {
-    const picked = pick('background', i);
-    if (picked) { assets[i].imageFile = picked; continue; }
-    onProgress(`Background image ${k + 1}/${backgrounds.length}…`);
+  // One world backdrop for the whole video (continuity.js), not an unrelated
+  // image per scene. A background picked/uploaded for a scene still shows.
+  plan.scenes.forEach((s, i) => { const picked = !assets[i].mediaFile && pick('background', i); if (picked) assets[i].imageFile = picked; });
+  let worldFile = null;
+  if (worldImageFile(plan)) {
+    onProgress('World backdrop…');
     try {
-      const prompt = `${plan.scenes[i].image_prompt}${BACKGROUND_SUFFIX}`;
-      assets[i].imageFile = await cached(dir, backgroundFile(plan.scenes[i].image_prompt), () => make(async () =>
-        fetchComfyOutput(endpoint, await generateImage(endpoint, prompt, '', 600_000, 'krea2', 'landscape'))));
+      worldFile = await cached(dir, worldImageFile(plan), () => make(async () =>
+        fetchComfyOutput(endpoint, await generateImage(endpoint, `${plan.world.prompt}${BACKGROUND_SUFFIX}`, '', 600_000, 'krea2', 'landscape'))));
     } catch (err) {
-      warn(`image for scene ${i + 1} failed (${err.message}) — using a gradient`);
+      warn(`world backdrop failed (${err.message}) — using the style's ambient backdrop`);
     }
   }
 
@@ -357,5 +359,5 @@ export async function comfyPhase(dir, plan, assets, { endpoint, ensureLocal = as
     }
   }
 
-  return { musicFile, portraitFile, warnings, demote: (i) => demote(plan, assets, i) };
+  return { musicFile, portraitFile, worldFile, warnings, demote: (i) => demote(plan, assets, i) };
 }

@@ -17,7 +17,7 @@ import { availableVisualKinds, normalizeVisual, plannerHints, DEFAULT_VISUAL } f
 
 export const ALLOWED_FONTS = ['Inter', 'Montserrat', 'Poppins', 'Roboto', 'Outfit', 'Playfair Display'];
 export const SCENE_TYPES = ['title', 'presenter', 'narrated', 'outro'];
-const MAX_SCENES = 8;
+const MAX_SCENES = 10;
 export const MAX_SPEECH_WORDS = 28; // ~10s of speech — ID-LoRA/LTX drift past that
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -80,7 +80,7 @@ Schema:
 }
 
 Rules:
-- ${MAX_SCENES} scenes maximum; aim for about ${targetSeconds} seconds total (speech at ~2.5 words per second).
+- ${MAX_SCENES} scenes maximum; the video must run about ${targetSeconds} seconds — that is roughly ${Math.round(targetSeconds * 2.2)} words of speech in total across the scenes (~2.5 words per second, plus pauses).
 - Start with a "title" scene and end with an "outro" scene (call to action).
 - ${presenter ? `Use at most ${maxPresenterScenes} "presenter" scenes (the presenter speaks to camera); use "narrated" scenes (voiceover over a background image + graphics) for the rest.` : 'Do not use "presenter" scenes — use "narrated" scenes.'}
 - Speech is conversational, concrete and benefit-led. No stage directions in speech.
@@ -273,12 +273,16 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
   const presenterGender = ['female', 'male'].includes(raw.presenter?.gender) ? raw.presenter.gender : (described ?? 'female');
   if (presenterDesc && !described) presenterDesc = `${presenterGender === 'male' ? 'a man' : 'a woman'}, ${presenterDesc}`;
   let presenterCount = 0;
+  // presenter.mode 'always': the host is on every speaking scene (done in code —
+  // the local model doesn't reliably convert every scene when asked).
+  const always = raw.presenter?.mode === 'always' && !!presenterDesc;
 
   for (const [rawIndex, s] of (Array.isArray(raw.scenes) ? raw.scenes : []).entries()) {
     if (plan.scenes.length >= MAX_SCENES) break;
     if (!s || typeof s !== 'object') continue;
     let type = SCENE_TYPES.includes(s.type) ? s.type : 'narrated';
-    if (type === 'presenter' && (!wantPresenter || !presenterDesc || presenterCount >= maxPresenterScenes)) type = 'narrated';
+    if (always && type === 'narrated') type = 'presenter';
+    if (type === 'presenter' && !always && (!wantPresenter || !presenterDesc || presenterCount >= maxPresenterScenes)) type = 'narrated';
     const speech = clampWords(str(s.speech, 400), MAX_SPEECH_WORDS);
     // presenter/narrated scenes exist to carry speech — skip empty ones
     if ((type === 'presenter' || type === 'narrated') && !speech) continue;
@@ -294,7 +298,8 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
       headline: clampWords(str(s.headline, 80), 7).replace(/\.$/, ''),
       bullets: (Array.isArray(s.bullets) ? s.bullets : []).map(b => clampWords(str(b, 60), 6).replace(/\.$/, '')).filter(Boolean).slice(0, 3),
       media: '',
-      image_prompt: type === 'narrated' ? (str(s.image_prompt, 400) || `${str(s.headline, 80)}, cinematic photo, soft light`) : '',
+      // Only an explicit prompt (the headline made junk like "Why Teams *Switch*, cinematic photo").
+      image_prompt: str(s.image_prompt, 400),
       visual_idea: str(s.visual_idea, 240),
       sfx: str(s.sfx, 80),
       visual: normalizeVisual(s.visual, s, { available: visualKinds }),
@@ -305,7 +310,7 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
   // showing a screenshot needs no generated background.
   (Array.isArray(raw.scenes) ? raw.scenes : []).forEach((rs, k) => {
     const scene = plan.scenes.find(x => x._src === k);
-    if (!scene || scene.type !== 'narrated' || !mediaIds.has(rs?.media) || usedMedia.has(rs.media)) return;
+    if (!scene || (scene.type !== 'narrated' && scene.type !== 'presenter') || !mediaIds.has(rs?.media) || usedMedia.has(rs.media)) return;
     usedMedia.add(rs.media);
     scene.media = rs.media;
     scene.image_prompt = '';
@@ -338,7 +343,17 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
   if (plan.scenes.at(-1).type !== 'outro') plan.scenes.push({ type: 'outro', layout: 'cta', stat: null, steps: [], compare: null, media: '', speech: '', headline: plan.title, bullets: [], image_prompt: '', visual_idea: 'headline fades in', sfx: '', visual: { kind: DEFAULT_VISUAL, spec: {} } });
   // A frame the plan already has (e.g. the current storyboard echoed back by a revision) is kept.
   const frame = ['box', 'circle'].includes(raw.presenter?.frame) && !CIRCLE.test(presenterDesc) ? { frame: raw.presenter.frame } : {};
-  if (presenterCount > 0) plan.presenter = presenterFrame({ description: presenterDesc, gender: presenterGender, ...frame });
+  if (presenterCount > 0) plan.presenter = presenterFrame({ description: presenterDesc, gender: presenterGender, ...frame, ...(always && { mode: 'always' }) });
+  return plan;
+}
+
+/**
+ * presenter.mode 'always' → every speaking scene is a presenter scene;
+ * 'scenes' (default) leaves the scene types alone. Idempotent.
+ */
+export function applyPresenterMode(plan) {
+  if (plan.presenter?.mode !== 'always') return plan;
+  for (const s of plan.scenes) if (s.type === 'narrated' && s.speech) s.type = 'presenter';
   return plan;
 }
 

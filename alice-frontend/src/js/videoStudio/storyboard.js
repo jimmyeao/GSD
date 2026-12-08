@@ -89,15 +89,22 @@ export function renderStoryboard(project, { onSave, assets }) {
     countWords();
     if (!bookend) body.append(field('Voiceover', speech, count));
 
+    if (!bookend && plan.presenter) {
+      // Presenter on/off for this scene (lip-synced to its voiceover in the full render).
+      const on = el('input', { type: 'checkbox', disabled: ro, checked: e.type === 'presenter' });
+      on.addEventListener('change', () => { set(i, 'type', on.checked ? 'presenter' : 'narrated'); rerender(); });
+      body.append(el('label', { class: 'vs-check' }, on, ' Presenter on this scene', el('span', { class: 'vs-hint' }, ' — lip-synced in the host circle; ~3-4 GPU min per second of speech')));
+    }
+
     const headline = el('input', { class: 'vs-input', disabled: ro, value: e.headline ?? '' });
     headline.addEventListener('input', () => set(i, 'headline', headline.value));
     body.append(field('Headline', headline, 'wrap a word in *asterisks* to highlight it'));
 
-    if (s.type === 'narrated' && library.length) {
+    if (!bookend && library.length) {
       // Each image can be shown in one scene only.
       const taken = new Set(order.filter(k => k !== i).map(k => (edits[k] && 'media' in edits[k] ? edits[k].media : plan.scenes[k].media)).filter(Boolean));
       const shows = el('select', { class: 'vs-input', disabled: ro },
-        el('option', { value: '', selected: !e.media }, 'No image (AI background or plain)'),
+        el('option', { value: '', selected: !e.media }, 'No image (the video\'s backdrop)'),
         library.map(m => el('option', { value: m.id, selected: e.media === m.id, disabled: taken.has(m.id) }, `${m.name} — ${m.kind}${taken.has(m.id) ? ' (used in another scene)' : ''}`)));
       shows.addEventListener('change', () => {
         const ed = (edits[i] ??= {});
@@ -220,10 +227,10 @@ export function renderStoryboard(project, { onSave, assets }) {
       bullets.addEventListener('input', () => set(i, 'bullets', lines(bullets.value)));
       body.append(field(bookend ? (s.type === 'outro' ? 'Button text / subline (one per line)' : 'Subtitle') : 'Bullets (one per line)', bullets, bookend ? null : 'up to 3, a few words each'));
     }
-    if (s.type === 'narrated' && !e.media) {
+    if (!bookend && !e.media) {
       const img = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: e.image_prompt ?? '' });
       img.addEventListener('input', () => set(i, 'image_prompt', img.value));
-      body.append(field('AI background', img, 'generated in the full render'));
+      body.append(field('Own background (optional)', img, 'every scene shares the video\'s world backdrop; regenerate one in the asset bin below to give this scene its own'));
     }
     // Asset bin: what's saved on the server (unsaved text edits start a new bin when saved).
     if (assets) body.append(renderAssetBin(project, i, { ...assets, canChange: assetsChangeable, dirty: isDirty }) ?? '');
@@ -238,7 +245,7 @@ export function renderStoryboard(project, { onSave, assets }) {
       el('header', { class: 'vs-scene-head' },
         middle && editable ? el('span', { class: 'vs-grip', title: 'Drag to reorder', draggable: 'true' }, '⠿') : null,
         el('span', { class: 'vs-scene-num' }, String(pos + 1)),
-        el('span', { class: 'vs-tag' }, s.type),
+        el('span', { class: 'vs-tag' }, e.type),
         slot ? el('span', { class: 'vs-muted' }, `${fmtTime(slot.start)} · ${slot.duration.toFixed(1)}s`) : null,
         e.media ? el('span', { class: 'vs-tag' }, 'image') : null,
         e.visual?.rejected ? el('span', { class: 'vs-warn', title: e.visual.rejected }, 'visual fell back') : null,

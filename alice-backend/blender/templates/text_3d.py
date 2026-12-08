@@ -35,6 +35,9 @@ def _text(raw, font_path, colors):
     obj = link(bpy.data.objects.new("Head", cu))
     obj.data.materials.append(material("Text", colors["text"], metallic=0.2, roughness=0.3, coat=0.6))
     obj.data.materials.append(material("Accent", colors["accent"], metallic=0.1, roughness=0.3, coat=0.7, emission=colors["accent"], emission_strength=0.25))
+    # No *highlighted* words: the whole line takes the accent (flat white type read as a placeholder).
+    if not any(accent_chars):
+        accent_chars = [True] * len(accent_chars)
     for i, a in enumerate(accent_chars):
         if a:
             cu.body_format[i].material_index = 1
@@ -61,3 +64,4 @@ def build(spec):
     key(holder, "location", 1, (0, 0, -h * 1.5), index=2, easing="EASE_OUT")
     key(holder, "rotation_euler", t_in, (0, 0, 0))
     key(holder, "location", t_in, (0, 0, 0), index=2)
+    bpy.context.scene["guard_from"] = t_in  # frame the settled type, not the entrance

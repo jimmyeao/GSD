@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "npx serve . -p 3000",
-    "dev": "npx serve . -p 3000 --no-clipboard"
+    "dev": "npx serve . -p 3000 --no-clipboard",
+    "test": "node --test --test-reporter=spec tests/*.test.js"
   },
   "devDependencies": {
     "serve": "^14.2.3"

@@ -165,3 +165,4 @@
 .vs-portrait.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); cursor: default; }
 .vs-portrait:disabled:not(.active) { opacity: 0.6; cursor: default; }
 .vs-btn.active:disabled { opacity: 1; }
+.vs-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; margin: 4px 0 8px; cursor: pointer; }

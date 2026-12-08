@@ -19,6 +19,7 @@ import { buildLayoutHtml } from './layouts.js';
 import { resolveStyle, fontFaceCss } from './styles.js';
 import { resolveFx, transitionTweens as fxTransition, transitionLayer, TRANSITION_CSS, overlayLayer } from './effects.js';
 import { NATIVE } from './catalog.js';
+import { worldOf, worldLayer, hostRings, logoBug, HOST_AREA, HOST_CIRCLE } from './continuity.js';
 
 export const W = 1920;
 export const H = 1080;
@@ -30,8 +31,8 @@ const CAPTION_GAP = 0.35;
 // Presenter panel: the ID-LoRA clip (1280x704) scaled into the right side,
 // leaving the left ~45% for headline/bullets.
 export const PRESENTER_BOX = { right: 80, top: 230, width: 1040, height: 572 };
-// presenter.frame 'circle': a round crop centred where the panel would be.
-export const PRESENTER_CIRCLE = { right: 300, top: 216, size: 600 };
+// presenter.frame 'circle': the host circle (continuity.js), beside a wider graphics area.
+export const PRESENTER_CIRCLE = HOST_CIRCLE;
 // Safe text regions handed to the scene writer, by scene type.
 // Each scene's graphics sub-composition is MOUNTED at exactly this box (its
 // canvas is the safe area), so LLM output physically can't cover the
@@ -42,6 +43,12 @@ export const SAFE_AREAS = {
   title: { x: 160, y: 160, width: 1600, height: 720 },
   outro: { x: 160, y: 160, width: 1600, height: 720 },
 };
+/** The graphics area a scene is mounted at (the circle host leaves more room than the panel). */
+export function safeArea(scene, plan) {
+  if (scene.type === 'presenter' && plan?.presenter?.frame === 'circle') return HOST_AREA;
+  return SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
+}
+
 // Bottom band reserved for captions — scene graphics must stay above it.
 export const CAPTION_BAND = { bottom: 60, height: 120 };
 
@@ -140,73 +147,33 @@ export function captionChunks(words, offset, sceneEnd) {
  * checks. Same file contract as LLM output: <template>, root id = compId,
  * one paused timeline at window.__timelines[compId].
  */
-export function fallbackSceneHtml(compId, scene, { style, palette, font, duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile }) {
-  const canvas = SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
+export function fallbackSceneHtml(compId, scene, { style, palette, font, duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile, canvas = SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated }) {
   return buildLayoutHtml(compId, scene, { style, palette, font, duration, words, canvas, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile });
 }
 
-// ── Style backgrounds ──────────────────────────────────────────────────
-// Everything inside #bgw-<i> (a NON-timed wrapper inside the timed .bg clip)
-// so transitions can transform/clip it freely. Animated decoration gets ids
-// (bgx-<i>-<k>) and main-timeline tweens at the scene's global time.
+// ── Per-scene background ─────────────────────────────────────────────
+// The world (continuity.js) is the backdrop for the whole video; a scene only
+// has its own image when one was picked/uploaded for it in the Studio. The
+// per-scene layer (#bgw-<i>, untimed, inside the timed .bg clip) still carries
+// the transitions for such images.
 
-function decorHtml(i, scene, st) {
-  const a = st.palette.accent, bg = st.palette.bg, bg2 = st.palette.bg2;
-  const side = i % 2 === 0 ? 'right' : 'left';
-  // Presenter scenes keep the big block behind the panel (right), off the text column.
-  const blockSide = scene.type === 'presenter' ? 'right' : side;
-  switch (st.background) {
-    case 'paper':
-      return `<div class="fill" style="background: radial-gradient(ellipse at ${side === 'right' ? '85% 10%' : '15% 10%'}, #ffffff99 0%, transparent 55%), linear-gradient(180deg, ${bg} 0%, ${bg2} 100%);"></div>
-<div id="bgx-${i}-0" class="rule" style="${side}: 90px; background: ${a};"></div>`;
-    case 'blocks':
-      return `<div class="fill" style="background: ${bg};"></div>
-<div id="bgx-${i}-0" class="block" style="${blockSide}: -520px; top: ${i % 3 === 0 ? -480 : 560}px; background: ${a};"></div>
-<div id="bgx-${i}-1" class="block2" style="${blockSide === 'right' ? 'left' : 'right'}: -330px; bottom: -360px; background: ${bg2}; border: 6px solid ${a}55;"></div>`;
-    case 'grid':
-      return `<div class="fill" style="background: radial-gradient(circle at 70% 30%, ${a}22 0%, transparent 50%), ${bg};"></div>
-<div id="bgx-${i}-0" class="gridlines" style="background-image: linear-gradient(${a}1f 1px, transparent 1px), linear-gradient(90deg, ${a}1f 1px, transparent 1px);"></div>`;
-    case 'aurora':
-      return `<div class="fill" style="background: ${bg};"></div>
-<div id="bgx-${i}-0" class="blob" style="${side}: -120px; top: -160px; background: ${a}55;"></div>
-<div id="bgx-${i}-1" class="blob" style="${side === 'right' ? 'left' : 'right'}: -200px; bottom: -260px; background: ${bg2};"></div>`;
-    case 'dotpaper':
-      return `<div class="fill" style="background: radial-gradient(ellipse at ${side === 'right' ? '80% 15%' : '20% 15%'}, #ffffffcc 0%, transparent 60%), ${bg};"></div>
-<div id="bgx-${i}-0" class="dots" style="background-image: radial-gradient(${st.palette.text}24 1.7px, transparent 2.2px);"></div>`;
-    case 'spotlight':
-      return `<div class="fill" style="background: linear-gradient(160deg, ${bg2} 0%, ${bg} 70%);"></div>
-<div id="bgx-${i}-0" class="spot" style="background: radial-gradient(circle, ${a}55 0%, transparent 60%);"></div>`;
-    default: { // gradient
-      const angle = (i * 47) % 360;
-      return `<div class="fill" style="background: radial-gradient(circle at ${scene.type === 'presenter' ? '75% 50%' : '50% 40%'}, ${a}33 0%, transparent 55%), linear-gradient(${angle}deg, ${bg} 0%, ${bg2} 100%);"></div>`;
-    }
-  }
-}
-
-/** Ambient motion for a scene's decoration (global time). */
-function decorTweens(i, slot, st) {
-  const t = slot.start, d = slot.duration;
-  switch (st.background) {
-    case 'paper': return [`tl.fromTo("#bgx-${i}-0", { scaleY: 0, transformOrigin: "top center" }, { scaleY: 1, duration: 1.2, ease: "power2.inOut" }, ${r2(t + 0.1)});`];
-    case 'blocks': return [
-      `tl.fromTo("#bgx-${i}-0", { rotation: -18, xPercent: ${i % 2 === 0 ? 40 : -40} }, { rotation: -12, xPercent: 0, duration: 0.6, ease: "back.out(1.4)" }, ${r2(t)});`,
-      `tl.fromTo("#bgx-${i}-1", { rotation: 20, scale: 0.6 }, { rotation: 14, scale: 1, duration: 0.7, ease: "back.out(1.6)" }, ${r2(t + 0.1)});`];
-    case 'grid': return [`tl.fromTo("#bgx-${i}-0", { backgroundPosition: "0px 0px" }, { backgroundPosition: "0px 120px", duration: ${d}, ease: "none" }, ${t});`];
-    case 'aurora': return [
-      `tl.fromTo("#bgx-${i}-0", { x: 0, y: 0 }, { x: ${i % 2 ? 80 : -80}, y: 60, duration: ${d}, ease: "sine.inOut" }, ${t});`,
-      `tl.fromTo("#bgx-${i}-1", { x: 0, y: 0 }, { x: ${i % 2 ? -60 : 60}, y: -40, duration: ${d}, ease: "sine.inOut" }, ${t});`];
-    case 'dotpaper': return [`tl.fromTo("#bgx-${i}-0", { x: 0, y: 0 }, { x: ${i % 2 ? 18 : -18}, y: -12, duration: ${d}, ease: "sine.inOut" }, ${t});`];
-    case 'spotlight': return [`tl.fromTo("#bgx-${i}-0", { x: ${i % 2 ? 900 : -300}, y: -100 }, { x: ${i % 2 ? -300 : 900}, y: 200, duration: ${d}, ease: "sine.inOut" }, ${t});`];
-    default: return [];
-  }
-}
-
-function backgroundHtml(i, scene, slot, a, st, clipDuration) {
+function backgroundHtml(i, scene, slot, a, clipDuration) {
   const base = `id="bg-${i}" class="clip bg" data-start="${slot.start}" data-duration="${clipDuration}" data-track-index="0"`;
-  const inner = scene.type === 'narrated' && a.imageFile
+  const inner = a.imageFile
     ? `<div id="kb-${i}" class="kb"><img id="img-${i}" src="${esc(a.imageFile)}" alt="" /></div><div class="shade"></div>`
-    : decorHtml(i, scene, st);
+    : '';
   return `<div ${base}><div id="bgw-${i}" class="bgw">${inner}</div></div>`;
+}
+
+// Graphics entrance matched to the transition (the world camera makes the same move).
+function graphicsEntrance(type, i, t, D) {
+  switch (type) {
+    case 'whip': return `tl.fromTo("#g-${i}", { opacity: 0, x: 260, filter: "blur(16px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: ${r2(D * 0.8)}, ease: "power3.out" }, ${r2(t + D * 0.2)});`;
+    case 'push': case 'wipe': return `tl.fromTo("#g-${i}", { opacity: 0, x: 140 }, { opacity: 1, x: 0, duration: ${D}, ease: "power3.out" }, ${t});`;
+    case 'slideup': return `tl.fromTo("#g-${i}", { opacity: 0, y: 90 }, { opacity: 1, y: 0, duration: ${D}, ease: "power3.out" }, ${t});`;
+    case 'zoom': return `tl.fromTo("#g-${i}", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: ${D}, ease: "expo.out" }, ${t});`;
+    default: return `tl.fromTo("#g-${i}", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: ${D}, ease: "power2.out" }, ${t});`;
+  }
 }
 
 /**
@@ -214,14 +181,15 @@ function backgroundHtml(i, scene, slot, a, st, clipDuration) {
  * The previous scene's background/graphics stay on screen for `dur` (their
  * clips are extended), so the new scene can be revealed over them.
  */
-function sceneTransition(i, slot, st, scene) {
+function sceneTransition(i, slot, st, scene, prevScene) {
   if (i === 0) return [];
   const t = r2(slot.start), D = r2(st.transition.dur), prev = i - 1;
   const type = resolveFx(scene.effects).transition ?? st.transition.type;
   const out = [`tl.to("#g-${prev}", { opacity: 0, duration: ${r2(D * 0.6)}, ease: "power1.in" }, ${t});`];
   out.push(...fxTransition(type, { i, prev, t, D, W, H }));
-  out.push(`tl.fromTo("#g-${i}", { opacity: 0 }, { opacity: 1, duration: ${D}, ease: "power1.out" }, ${t});`);
-  if (scene.type === 'presenter') out.push(`tl.fromTo("#presenter-${i}", { opacity: 0 }, { opacity: 1, duration: ${D}, ease: "power1.out" }, ${t});`);
+  out.push(graphicsEntrance(type, i, t, D));
+  // Presenter to presenter: a straight cut inside the same frame (one continuous host).
+  if (scene.type === 'presenter' && prevScene?.type !== 'presenter') out.push(`tl.fromTo("#presenter-${i}", { opacity: 0 }, { opacity: 1, duration: ${D}, ease: "power1.out" }, ${t});`);
   return out;
 }
 
@@ -242,7 +210,7 @@ function panelBorder(st) {
  * @param {{musicFile?: string, portraitFile?: string}} global
  *   portraitFile is only used by the draft animatic's presenter placeholder.
  */
-export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts = [] } = {}) {
+export function buildIndexHtml(plan, assets, { musicFile, portraitFile, worldFile = null, logoFile = null, scripts = [] } = {}) {
   const st = resolveStyle(plan);
   const slots = layoutTimeline(plan.scenes, assets);
   const total = r2(slots.at(-1).start + slots.at(-1).duration);
@@ -251,18 +219,20 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts 
   const tweens = [];
   const captions = [];
   const round = plan.presenter?.frame === 'circle' ? ' circle' : '';
+  const transitions = plan.scenes.map((s, i) => (i ? resolveFx(s.effects).transition ?? st.transition.type : null));
+  const world = worldLayer(worldOf(plan, st), worldFile ? esc(worldFile) : null, slots, transitions, st);
+  parts.push(world.html);
+  tweens.push(...world.tweens);
+  const rings = round ? hostRings(plan.scenes, slots, st) : { parts: [], tweens: [], css: '' };
+  const bug = logoBug(logoFile ? esc(logoFile) : null, plan.scenes, slots);
 
   plan.scenes.forEach((scene, i) => {
     const slot = slots[i];
     const a = assets[i] ?? {};
     // Stay on screen through the next scene's entrance transition.
     const held = i < plan.scenes.length - 1 ? r2(slot.duration + T) : slot.duration;
-    parts.push(backgroundHtml(i, scene, slot, a, st, held));
-    if (scene.type === 'narrated' && a.imageFile) {
-      tweens.push(`tl.fromTo("#kb-${i}", { scale: 1.0 }, { scale: 1.08, duration: ${held}, ease: "none" }, ${slot.start});`);
-    } else {
-      tweens.push(...decorTweens(i, { start: slot.start, duration: held }, st));
-    }
+    parts.push(backgroundHtml(i, scene, slot, a, held));
+    if (a.imageFile) tweens.push(`tl.fromTo("#kb-${i}", { scale: 1.0 }, { scale: 1.08, duration: ${held}, ease: "none" }, ${slot.start});`);
     if (i > 0) {
       const layer = transitionLayer(resolveFx(scene.effects).transition ?? st.transition.type, i, slot.start, T);
       if (layer) parts.push(layer);
@@ -276,14 +246,15 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts 
         : `<div class="pph-card"><div class="pph-head"></div><div class="pph-body"></div><div class="pph-label"><div class="pph-tag">PRESENTER</div><div>${esc(plan.presenter?.description ?? '').slice(0, 140)}</div></div></div>`;
       parts.push(`<div id="presenter-${i}" class="clip presenter pph${round}" data-start="${slot.start}" data-duration="${slot.duration}" data-track-index="1">${inner}</div>`);
     }
-    const area = SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
+    const area = safeArea(scene, plan);
     parts.push(`<div id="g-${i}" class="gfx" style="left: ${area.x}px; top: ${area.y}px; width: ${area.width}px; height: ${area.height}px;" data-composition-id="scene-${i}" data-composition-src="compositions/scene-${i}.html" data-start="${slot.start}" data-duration="${held}" data-track-index="2" data-width="${area.width}" data-height="${area.height}"></div>`);
-    tweens.push(...sceneTransition(i, slot, st, scene));
+    tweens.push(...sceneTransition(i, slot, st, scene, plan.scenes[i - 1]));
     // HyperFrames motion grammar: "the camera is an actor" / "nothing ever fully
     // stops" — a slow continuous push on every scene's graphics (and presenter),
     // so a scene never freezes once its entrances finish.
     tweens.push(`tl.fromTo("#g-${i}", { scale: 1 }, { scale: 1.03, duration: ${held}, ease: "none" }, ${slot.start});`);
-    if (scene.type === 'presenter') tweens.push(`tl.fromTo("#presenter-${i}", { scale: 1 }, { scale: 1.025, duration: ${slot.duration}, ease: "none" }, ${slot.start});`);
+    // (Not the host circle: its clips cut into each other, so a push would jump at every cut.)
+    if (scene.type === 'presenter' && !round) tweens.push(`tl.fromTo("#presenter-${i}", { scale: 1 }, { scale: 1.025, duration: ${slot.duration}, ease: "none" }, ${slot.start});`);
 
     const speechOffset = scene.type === 'presenter' ? slot.start : slot.start + VOICE_LEAD;
     if (a.voiceFile) {
@@ -298,6 +269,9 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts 
   captions.forEach((c, k) => {
     parts.push(`<div id="cap-${k}" class="clip caption" data-start="${c.start}" data-duration="${c.duration}" data-track-index="3"><span>${esc(c.text)}</span></div>`);
   });
+  parts.push(...rings.parts);
+  tweens.push(...rings.tweens);
+  if (bug.html) { parts.push(bug.html); tweens.push(...bug.tweens); }
   // Whole-video overlay chosen by the effects review (vignette / grain).
   const overlay = overlayLayer(NATIVE[plan.effects?.overlay]?.id, total);
   if (overlay.html) { parts.push(overlay.html); tweens.push(...overlay.tweens); }
@@ -337,7 +311,9 @@ ${overlay.css}
   .shade { position: absolute; inset: 0; background: ${shade}; }
   .presenter { position: absolute; right: ${PRESENTER_BOX.right}px; top: ${PRESENTER_BOX.top}px; width: ${PRESENTER_BOX.width}px; height: ${PRESENTER_BOX.height}px;
     object-fit: cover; border-radius: ${st.panel.radius}px; box-shadow: ${st.panel.shadow}; border: ${panelBorder(st)}; }
-  .presenter.circle { right: ${PRESENTER_CIRCLE.right}px; top: ${PRESENTER_CIRCLE.top}px; width: ${PRESENTER_CIRCLE.size}px; height: ${PRESENTER_CIRCLE.size}px; border-radius: 50%; }
+${rings.css}
+${world.css}
+${bug.css}
   .gfx { position: absolute; overflow: hidden; }
   .pph { overflow: hidden; background: #20242e; }
   .pph img { width: 100%; height: 100%; object-fit: cover; display: block; }

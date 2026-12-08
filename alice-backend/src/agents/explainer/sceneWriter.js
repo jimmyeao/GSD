@@ -101,14 +101,14 @@ export async function effectNotes(effects, { catalog, source = itemSource } = {}
   return out;
 }
 
-export function buildScenePrompt(compId, scene, { palette, font, duration, words, logoFile, effects }) {
-  const area = SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
+export function buildScenePrompt(compId, scene, { palette, font, duration, words, logoFile, effects, canvas, flow }) {
+  const area = canvas ?? SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
   const cues = (words ?? []).slice(0, 60).map(w => `${w.start.toFixed(2)}s "${w.text}"`).join(', ');
   const context = {
-    title: 'a full-screen title card over a dark gradient',
-    outro: 'the closing call-to-action card over a dark gradient',
-    narrated: 'a voiceover scene over a darkened full-screen photo',
-    presenter: 'a narrow text column beside the presenter, who is on camera to the right — keep it compact and left-aligned',
+    title: 'a full-screen title card over the video\'s shared backdrop',
+    outro: 'the closing call-to-action card over the video\'s shared backdrop',
+    narrated: 'a voiceover scene over the video\'s shared backdrop',
+    presenter: area.width > 900 ? 'graphics beside the presenter, who is in a circle to the right of your canvas' : 'a narrow text column beside the presenter, who is on camera to the right — keep it compact and left-aligned',
   }[scene.type];
   const user = `COMP_ID: ${compId}
 Scene type: ${scene.type} (${context})
@@ -118,7 +118,8 @@ Font: "${font}"
 Palette: text ${palette.text}, accent ${palette.accent}, background ${palette.bg}
 Headline: ${scene.headline || '(none)'}
 Bullets: ${scene.bullets.length ? scene.bullets.map(b => `"${b}"`).join(', ') : '(none)'}
-Motion idea: ${scene.visual_idea || 'clean, confident entrances'}
+Motion idea: ${scene.visual_idea || 'clean, confident entrances'}${flow ? `
+Flow: ${flow} — the scene should feel like the next shot of one film, not a new slide.` : ''}
 ${cues ? `Spoken word timings (scene-local) — reveal each bullet near the word it relates to: ${cues}` : ''}${logoFile ? `
 Brand logo: include it as <img id="${compId}-logo" src="${logoFile}" alt=""> — the only image allowed. Give it a CSS height of 90-140px with width auto (never stretch it), place it prominently above or beside the headline, and animate it in.` : ''}${effectsBlock(effects)}`;
   const system = `${RULES.replaceAll('COMP_ID', compId).replaceAll('CANVAS_W', String(area.width)).replaceAll('CANVAS_H', String(area.height))}\n\n${designRulesBlock()}`;
@@ -201,6 +202,7 @@ export function staticCheck(html, compId, font, scene = null, { logoFile, allowI
   if (/url\(|https?:\/\//i.test(noFontFaces)) problems.push('no url() or http(s) links');
   if (/Math\.random|Date\.now|new Date|setTimeout|setInterval|requestAnimationFrame|repeat:\s*-1/.test(html)) problems.push('no Math.random/Date/timers/infinite repeats');
   if (/<br\b/i.test(html)) problems.push('no <br>');
+  if (opaqueBackdrop(html)) problems.push('the scene background must stay transparent: no background colour/gradient on #root or on a full-size container (the shared backdrop shows through) — give only small cards/panels a background');
   problems.push(...timingProblems((html.match(/<script[\s\S]*?<\/script>/gi) ?? []).join('\n'), duration));
   if (/\p{Extended_Pictographic}/u.test(html)) problems.push('no emoji — draw icons with CSS shapes or inline SVG');
   // Selectors pointing at ids that don't exist silently style/animate nothing
@@ -228,6 +230,18 @@ export function staticCheck(html, compId, font, scene = null, { logoFile, allowI
   }
   if (design) problems.push(...designLint(html, { style: design }));
   return problems;
+}
+
+/** A full-canvas element with a solid/gradient background (an LLM-written CTA once painted an opaque box over the backdrop). */
+export function opaqueBackdrop(html) {
+  const css = (html.match(/<style[\s\S]*?<\/style>/gi) ?? []).join(' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const bg = body.match(/background(?:-color|-image)?\s*:\s*([^;]+)/i)?.[1]?.trim() ?? '';
+    if (!bg || /^(transparent|none|inherit|initial)$/i.test(bg) || /rgba\([^)]*,\s*0(\.0+)?\s*\)|#[0-9a-f]{6}00\b/i.test(bg) && !/gradient/i.test(bg)) continue;
+    const full = /#root\b/.test(sel) || /(^|;)\s*inset\s*:\s*0(px)?\s*(;|$)/i.test(body) || (/width\s*:\s*100%/i.test(body) && /height\s*:\s*100%/i.test(body));
+    if (full) return true;
+  }
+  return false;
 }
 
 /**
@@ -258,20 +272,26 @@ function fixMessage(problems) {
  * @param {{llm:{endpoint,model}, check:(dir)=>Promise<{findings}>, slots:{start,duration}[], onProgress?:fn, completeFn?:fn}} deps
  * @returns {Promise<{index:number, source:'llm'|'fallback', rounds:number}[]>}
  */
-export async function writeScenes(projectDir, plan, sceneInfo, { llm, check, slots, onProgress = () => {}, completeFn = complete }) {
+/** One line of context for scene i: the motif and what comes before/after it. */
+export function flowLine(plan, i) {
+  const h = (k) => plan.scenes[k]?.headline?.replace(/\*/g, '');
+  return [plan.direction?.motif && `the video's recurring motif is "${plan.direction.motif}"`,
+    i > 0 && h(i - 1) && `it follows "${h(i - 1)}"`, h(i + 1) && `and leads into "${h(i + 1)}"`].filter(Boolean).join('; ');
+}
+
+export async function writeScenes(projectDir, plan, sceneInfo, { llm, check, slots, onProgress = () => {}, completeFn = complete, only = null }) {
   const { palette, font } = plan;
   const style = resolveStyle(plan);
   // Reviewed catalogue effects for the scenes Qwen writes (descriptions + real sources).
   const notes = await Promise.all(plan.scenes.map((scene, i) => (sceneInfo[i].mediaFile ? [] : effectNotes(scene.effects).catch(() => []))));
   const states = plan.scenes.map((scene, i) => ({
     index: i, compId: `scene-${i}`, scene, rounds: 0, done: false, source: 'fallback',
-    messages: buildScenePrompt(`scene-${i}`, scene, { palette, font, duration: sceneInfo[i].duration, words: sceneInfo[i].words, logoFile: sceneInfo[i].logoFile, effects: notes[i] }),
+    messages: buildScenePrompt(`scene-${i}`, scene, { palette, font, duration: sceneInfo[i].duration, words: sceneInfo[i].words, logoFile: sceneInfo[i].logoFile, effects: notes[i], canvas: sceneInfo[i].canvas, flow: flowLine(plan, i) }),
     html: '',
   }));
   const file = (s) => join(projectDir, 'compositions', `${s.compId}.html`);
   const fallback = (s) => {
-    const { duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile, visualAsset } = sceneInfo[s.index];
-    const canvas = SAFE_AREAS[s.scene.type] ?? SAFE_AREAS.narrated;
+    const { duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile, visualAsset, canvas = SAFE_AREAS[s.scene.type] ?? SAFE_AREAS.narrated } = sceneInfo[s.index];
     return buildSceneHtml(s.compId, s.scene, { style, palette, font, duration, words, mediaFile, mediaSize, mediaFocus, mediaVideo, logoFile, canvas, visualAsset });
   };
   const ask = async (s) => {
@@ -291,7 +311,7 @@ export async function writeScenes(projectDir, plan, sceneInfo, { llm, check, slo
   // Scenes showing an attached screenshot keep the showcase template: the
   // LLM never sees the image, so its version would drop the screenshot.
   // Scenes with their own visual kind (diagram, 3D, …) are never rewritten.
-  let pending = states.filter(s => !sceneInfo[s.index].mediaFile && isLayoutScene(s.scene));
+  let pending = states.filter(s => !sceneInfo[s.index].mediaFile && isLayoutScene(s.scene) && (!only || only.includes(s.index)));
   for (let round = 0; round <= MAX_FIX_ROUNDS && pending.length; round++) {
     onProgress(round === 0 ? `Writing graphics for ${pending.length} scene(s)…` : `Fixing ${pending.length} scene(s) (round ${round})…`);
     await Promise.all(pending.map(ask));

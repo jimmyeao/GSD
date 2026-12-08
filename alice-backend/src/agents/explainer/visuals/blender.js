@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { shell, escRaw, r2, revealTimes } from '../layouts.js';
 import { resolveStyle, headCss, entrance } from '../styles.js';
-import { SAFE_AREAS, alignScriptWords } from '../timeline.js';
+import { SAFE_AREAS, alignScriptWords, safeArea } from '../timeline.js';
 import { traceLogo } from './logoShape.js';
 import { inProject, productPhoto, ensureProductModel, availableGb } from './productModel.js';
 import { visibleColor } from './three.js';
@@ -82,7 +82,8 @@ const sourceHash = () => (templateHash ??= createHash('sha1').update(['common.py
 /** The JSON spec render.py gets (paths absolute), and its cache key. */
 export function renderSpec({ dir, scene, spec, plan, duration, inputs }) {
   const st = resolveStyle(plan ?? {});
-  const box = clipBox(scene, spec);
+  // The plan-aware area: beside the host circle a presenter scene has ~1190px, not the panel layout's 660.
+  const box = clipBox(scene, spec, safeArea(scene, plan));
   const frames = Math.max(1, Math.ceil(((duration ?? 6) + 0.3) * FPS));
   const card = /^#[0-9a-f]{6}$/i.test(st.card.bg ?? '') ? st.card.bg : (st.mode === 'light' ? '#ffffff' : '#1a2130');
   const colors = { accent: st.palette.accent, text: st.palette.text, card, logo: visibleColor(inputs.logoColor, st) };

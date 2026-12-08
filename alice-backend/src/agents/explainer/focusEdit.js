@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { complete } from '../llmClient.js';
 import { focusForScene } from './focus.js';
-import { layoutTimeline, fallbackSceneHtml } from './timeline.js';
+import { layoutTimeline, fallbackSceneHtml, safeArea } from './timeline.js';
 import { resolveStyle } from './styles.js';
 
 /** Requests this path handles: zoom / highlight / focus / point at / circle named things. */
@@ -49,7 +49,7 @@ export async function applyFocusEdit(dir, plan, i, instruction, { llm, check, co
   const slots = layoutTimeline(plan.scenes, saved.assets);
   const html = fallbackSceneHtml(`scene-${i}`, scene, {
     style: resolveStyle(plan), palette: plan.palette, font: plan.font, duration: slots[i].duration, words: asset.words ?? [],
-    mediaFile: asset.mediaFile, mediaSize: asset.mediaSize, mediaFocus: asset.mediaFocus, mediaVideo: asset.mediaVideo,
+    mediaFile: asset.mediaFile, mediaSize: asset.mediaSize, mediaFocus: asset.mediaFocus, mediaVideo: asset.mediaVideo, canvas: safeArea(scene, plan),
   });
   const file = join(dir, 'compositions', `scene-${i}.html`);
   const before = readFileSync(file, 'utf8');

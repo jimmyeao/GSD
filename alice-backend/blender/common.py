@@ -251,6 +251,10 @@ def frame_guard(scene, edge=0.04, samples=16, floor=0.5):
     if cam is None:
         return 1.0, False
     f0, f1 = scene.frame_start, scene.frame_end
+    # Templates whose entrance swings in from off-frame (text-3d rises and tilts
+    # into place) set scene["guard_from"]: judging that pose widened the camera
+    # for the whole clip and left the settled text small.
+    f0 = min(f1, max(f0, int(scene.get("guard_from", f0))))
     frames = sorted({round(f0 + (f1 - f0) * k / samples) for k in range(samples + 1)})
     kinds = {"MESH", "CURVE", "FONT", "SURFACE", "META"}
 
@@ -270,7 +274,7 @@ def frame_guard(scene, edge=0.04, samples=16, floor=0.5):
     limit = 0.5 - edge
     m = worst()
     if m <= limit:
-        scene.frame_set(f0)
+        scene.frame_set(scene.frame_start)
         return 1.0, False
     factor = max(floor, limit / m)
     if cam.data.type == "ORTHO":
@@ -286,5 +290,5 @@ def frame_guard(scene, edge=0.04, samples=16, floor=0.5):
             cam.data.lens *= extra
         factor *= extra
         clipped = worst() > limit + 1e-4
-    scene.frame_set(f0)
+    scene.frame_set(scene.frame_start)
     return factor, clipped

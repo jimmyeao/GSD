@@ -18,7 +18,7 @@
 
 import { readFileSync, writeFileSync, existsSync, statSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { askQuestions, planExplainer, revisePlan } from './planner.js';
+import { askQuestions, planExplainer, revisePlan, applyPresenterMode } from './planner.js';
 import { projectDir, prepareContext, addImages, makeAnimatic, produceVideo, withLLM, explainerLLM, EXPLAINERS_DIR } from './pipeline.js';
 import { critiqueVideo, critiqueMarkdown, critiqueMode } from './critique.js';
 import { resolveStyle } from './styles.js';
@@ -28,7 +28,8 @@ import { FOCUS_REQUEST, applyFocusEdit } from './focusEdit.js';
 import { checkProject } from './hyperframesCli.js';
 import { layoutTimeline } from './timeline.js';
 import { STYLES, STYLE_IDS } from './styles.js';
-import { reviewEffects, currentEffects } from './effectsReview.js';
+import { directPlan, currentDirection } from './director.js';
+import { targetFromBrief, pacePlan } from './pacing.js';
 import { migratePlan, visualOf } from './visuals/index.js';
 import { picker, recordUsed } from './assetBin.js';
 
@@ -36,6 +37,8 @@ const APPROVE = /^\s*(approve[d]?|go( ahead)?|render( it)?|looks good|lgtm|yes[,
 const RENDER_EDITS = /\b(render|use|keep) (my |the )?(studio |manual )?edits\b|\brender (the )?studio( version)?\b|\brender (it )?as[- ]is\b/i;
 // Messages about the whole video still go to a storyboard revision, even right after a direct edit.
 const REVISION_WORDS = /\b(storyboard|style|re-?plan|voice(over)?|music|presenter|script|all scenes|every scene|whole video|start over|new scene|add a scene|remove (the )?scene)\b/i;
+// "use the presenter on every scene" — done in code (presenter.mode), the local model ignores it.
+export const PRESENTER_ALL = /\b(presenter|host|avatar|talking head)\b.*\b(every|all|each)( of the| the)? scenes?\b|\b(every|all|each)( of the| the)? scenes?\b.*\b(presenter|host|avatar|talking head)\b|\b(presenter|host)\b.*\bthroughout\b/i;
 const OPEN_STUDIO = /^\s*(please\s+)?(open|edit|launch|show|give me)(\s+(it|this|the video))?\s+(in\s+)?(the\s+)?(an?\s+)?(new\s+)?(hyperframes\s+)?(studio|editor|edit link|studio link|editor link)(\s+link)?(\s+again)?\s*(please)?\s*[.!?]*\s*$|^\s*(studio|editor)\s*[.!?]*\s*$/i;
 const OVERRIDE_EDITS = /\banyway\b|\bdiscard (my )?edits\b/i;
 const SKIP_QUESTIONS = /^\s*(use (your )?defaults?|go with (your )?defaults?|skip|no questions|just do it)\b/i;
@@ -115,13 +118,13 @@ export function storyboardMarkdown(plan, slots, ctx) {
   const mediaName = (id) => ctx.images?.find(i => i.id === id)?.name ?? id;
   const rows = plan.scenes.map((s, i) => {
     const v = visualOf(s);
-    const visual = s.type === 'presenter' ? '🎤 presenter on camera'
-      : v.kind === 'three' ? `🧊 3D ${v.spec.template.replace(/-/g, ' ')}${v.spec.items ? `: ${v.spec.items.join(' · ')}` : ''}`
+    const graphics = v.kind === 'three' ? `🧊 3D ${v.spec.template.replace(/-/g, ' ')}${v.spec.items ? `: ${v.spec.items.join(' · ')}` : ''}`
       : v.kind === 'blender' ? `🎬 Blender ${v.spec.template.replace(/-/g, ' ')}${v.spec.text ? `: ${v.spec.text.replace(/\*/g, '')}` : ''} (rendered in the full video)`
       : v.kind === 'diagram' ? `diagram (${v.spec.layout}): ${(v.spec.nodes ?? []).map(n => n.label).join(' → ')}`
       : s.media ? (ctx.images?.find(i => i.id === s.media)?.kind === 'video' ? `🎬 site demo footage: ${mediaName(s.media)}` : `🖼 ${String(mediaName(s.media)).startsWith('site: ') ? 'from the website' : 'your image'}: ${String(mediaName(s.media)).replace(/^site: /, '')}`)
-      : s.type === 'narrated' ? `AI background: ${s.image_prompt.slice(0, 70)}`
-      : 'title card';
+      : s.type === 'title' || s.type === 'outro' ? `${s.type} card`
+      : `${s.layout || 'standard'} layout`;
+    const visual = s.type === 'presenter' ? `🎤 presenter + ${graphics}` : graphics;
     const onScreen = [s.headline, ...(s.layout === 'steps' && s.steps.length ? s.steps : s.bullets)].filter(Boolean).join(' · ');
     const fx = [s.effects?.transition && `→ ${s.effects.transition}`, ...(s.effects?.items ?? [])].filter(Boolean).join(', ');
     return `| ${i + 1} | ${slots[i].start.toFixed(1)}s | ${cell(s.layout || s.type)} | ${cell(onScreen)} | ${cell(visual)} | ${cell(fx)} | ${cell(s.speech)} |`;
@@ -130,8 +133,9 @@ export function storyboardMarkdown(plan, slots, ctx) {
     `### Storyboard — ${plan.title}`,
     `~${Math.round(total)}s · ${plan.scenes.length} scenes · style **${STYLES[plan.style]?.label ?? plan.style}** (${STYLES[plan.style]?.description ?? ''}) · accent ${plan.palette.accent}`,
     `_Styles: ${STYLE_IDS.map(id => STYLES[id].label).join(', ')} — say e.g. "make it Editorial" to switch._`,
-    plan.presenter ? `**Presenter:** ${plan.presenter.description} (${plan.presenter.gender ?? 'female'} voice; ${plan.scenes.filter(s => s.type === 'presenter').length} lip-synced scene(s), full render ${presenterMinutes(plan)})` : '**Presenter:** none (voiceover only)',
+    plan.presenter ? `**Presenter:** ${plan.presenter.description} (${plan.presenter.gender ?? 'female'} voice; ${plan.presenter.mode === 'always' ? 'on every speaking scene' : `${plan.scenes.filter(s => s.type === 'presenter').length} lip-synced scene(s)`}, full render ${presenterMinutes(plan)})` : '**Presenter:** none (voiceover only)',
     ...(plan.removedClaims?.length ? [`⚠ Removed claims not found in the brief or website: ${plan.removedClaims.map(c => `"${c}"`).join(', ')} — tell me if any of them are real and I'll put them back.`] : []),
+    `**World:** ${plan.world?.prompt ? `one backdrop for the whole video — ${plan.world.prompt}` : `the style's own backdrop (${plan.world?.ambient ?? 'gradient'})`}${plan.direction?.motif ? ` · **Motif:** ${plan.direction.motif}` : ''}`,
     `**Music:** ${plan.music.prompt}`,
     ...(plan.scenes.some(s => s.effects) ? [`**Effects** (picked from the HyperFrames catalogue${plan.effects?.overlay ? `; whole video: ${plan.effects.overlay}` : ''}) — say e.g. "use a light leak into scene 4" to change them.`] : []),
     '',
@@ -202,7 +206,9 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
       return;
     }
 
-    const planCtx = () => ({ ...state.opts, ...state.ctx, answers: state.answers });
+    // The brief's own "60–75 seconds" wins over the form's default length.
+    const planCtx = () => ({ ...state.opts, ...state.ctx, answers: state.answers, targetSeconds: targetFromBrief(`${state.brief}\n${state.answers ?? ''}`) ?? state.opts.targetSeconds });
+    const pace = () => withLLM(() => pacePlan(llm, state.plan, { target: planCtx().targetSeconds, brief: state.brief, sourceText: state.ctx?.sourceText, answers: state.answers }), { onProgress: progress });
 
     // ── Fresh Studio link on request (links expire after 10 min) ─────
     if (OPEN_STUDIO.test(message)) {
@@ -286,8 +292,14 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
       state.answers = message && !SKIP_QUESTIONS.test(message) ? message : 'No answers — use your suggested defaults.';
       progress('Writing the storyboard…');
       state.plan = await withLLM(() => planExplainer(llm, planCtx()), { onProgress: progress });
-      progress('Reviewing the HyperFrames catalogue for effects…');
-      state.plan = await withLLM(() => reviewEffects(llm, state.plan, { creative: !!state.opts.creative }), { onProgress: progress });
+      progress('Checking the length…');
+      state.plan = await pace();
+      if (state.plan.presenter && PRESENTER_ALL.test(`${state.brief}\n${state.answers}`)) {
+        state.plan.presenter.mode = 'always';
+        applyPresenterMode(state.plan);
+      }
+      progress('Directing the whole video (world, motif, add-ons, HyperFrames catalogue)…');
+      state.plan = await withLLM(() => directPlan(llm, state.plan, { creative: !!state.opts.creative }), { onProgress: progress });
       return await showStoryboard(dir, state, ui, progress);
     }
 
@@ -320,16 +332,39 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
     }
 
     state.handEdited = false; // a revision rebuilds the composition from the plan
+    // "Presenter on every scene" alone needs no LLM at all.
+    const allScenes = state.plan.presenter && PRESENTER_ALL.test(message);
+    if (allScenes) state.plan.presenter.mode = 'always';
+    if (allScenes && message.split(/\s+/).length <= 14) {
+      applyPresenterMode(state.plan);
+      state.animaticStale = true;
+      // A plan from before the director (no world yet) gets paced and directed once.
+      if (!state.plan.world) {
+        state.plan = await pace();
+        progress('Directing the whole video (world, motif, add-ons, HyperFrames catalogue)…');
+        state.plan = await withLLM(() => directPlan(llm, state.plan, { creative: !!state.opts.creative }), { onProgress: progress });
+      }
+      ui.say(`The presenter is now on every speaking scene (${state.plan.scenes.filter(s => s.type === 'presenter').length}) — one continuous host. You can switch scenes off again on the Video page.\n\n`);
+      return await showStoryboard(dir, state, ui, progress);
+    }
     progress('Revising the storyboard…');
-    const previous = currentEffects(state.plan);
+    const previous = currentDirection(state.plan);
+    const before = { world: state.plan.world, direction: state.plan.direction, mode: state.plan.presenter?.mode };
     const focusByMedia = new Map(state.plan.scenes.filter(s => s.media && s.focus?.length).map(s => [s.media, s.focus]));
     const presenterBefore = state.plan.presenter?.description;
     state.plan = await withLLM(() => revisePlan(llm, state.plan, message, planCtx()), { onProgress: progress });
     if (state.plan.presenter?.description !== presenterBefore) state.portraitFile = null; // a new presenter needs a new portrait
+    // What the revision's plan JSON doesn't carry: the world, motif and presenter mode.
+    if (before.world && !state.plan.world) state.plan.world = before.world;
+    if (before.direction && !state.plan.direction) state.plan.direction = before.direction;
+    if (state.plan.presenter && before.mode && !state.plan.presenter.mode) state.plan.presenter.mode = before.mode;
+    applyPresenterMode(state.plan);
     // Keep "zoom to X, then Y" targets on scenes that still show the same media.
     for (const s of state.plan.scenes) if (s.media && focusByMedia.has(s.media)) s.focus = focusByMedia.get(s.media);
-    // Re-review effects: keeps earlier picks unless the feedback (e.g. "use a light leak into scene 4") changes them.
-    state.plan = await withLLM(() => reviewEffects(llm, state.plan, { creative: !!state.opts.creative, feedback: message, previous }), { onProgress: progress });
+    state.plan = await pace();
+    // Re-direct: keeps the earlier direction unless the feedback (e.g. "use a light leak into scene 4") changes it.
+    progress('Directing the whole video…');
+    state.plan = await withLLM(() => directPlan(llm, state.plan, { creative: !!state.opts.creative, feedback: message, previous }), { onProgress: progress });
     return await showStoryboard(dir, state, ui, progress);
   } finally {
     locks.delete(id);

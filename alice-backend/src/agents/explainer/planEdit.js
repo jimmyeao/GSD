@@ -7,6 +7,8 @@
  * Patch shape (every field optional):
  *   { title, style, theme: {palette, fonts} | null, accent: "#rrggbb",
  *     presenterFrame: "box" | "circle", presenterGender: "female" | "male",
+ *     presenterMode: "always" | "scenes",   // on every speaking scene, or the ones marked
+ *     scenes[i].type: "narrated" | "presenter" (speaking scenes)
  *     order: [scene indices]          // reorder / drop middle scenes
  *     scenes: { "<index>": { speech, headline, bullets, layout, steps, stat,
  *                            compare, image_prompt, visual, media } } }
@@ -16,7 +18,7 @@
  * Title and outro stay first and last, and keep their layouts.
  */
 
-import { str, clampWords, MAX_SPEECH_WORDS, presenterFrame, presenterGender } from './planner.js';
+import { str, clampWords, MAX_SPEECH_WORDS, presenterFrame, presenterGender, applyPresenterMode } from './planner.js';
 import { LAYOUTS } from './layouts.js';
 import { STYLE_IDS } from './styles.js';
 import { normalizeTheme } from './themes.js';
@@ -33,9 +35,14 @@ const items = (v, max, words) => (Array.isArray(v) ? v : []).map(x => clampWords
 function editScene(scene, p, library) {
   const out = structuredClone(scene);
   const bookend = scene.type === 'title' || scene.type === 'outro';
+  if ('type' in p && p.type !== scene.type) {
+    // The presenter on/off for one speaking scene.
+    if (bookend || !['narrated', 'presenter'].includes(p.type)) fail('a scene can switch between "narrated" and "presenter" only');
+    out.type = p.type;
+  }
   if ('media' in p && (p.media ?? '') !== (scene.media ?? '')) {
     const id = p.media ? String(p.media) : '';
-    if (scene.type !== 'narrated') fail('only narrated scenes can show an image');
+    if (bookend) fail('title and outro cards cannot show an image');
     if (id && !library.some(m => m.id === id && m.kind !== 'logo')) fail(`unknown image "${id.slice(0, 20)}"`);
     out.media = id;
     delete out.focus; // zoom targets belonged to the old image
@@ -52,7 +59,7 @@ function editScene(scene, p, library) {
   if ('headline' in p) out.headline = clampWords(str(p.headline, 80), 7).replace(/\.$/, '');
   if ('bullets' in p) out.bullets = items(p.bullets, 3, 6);
   if ('steps' in p) out.steps = items(p.steps, 4, 6);
-  if ('image_prompt' in p && scene.type === 'narrated' && !out.media) out.image_prompt = str(p.image_prompt, 400);
+  if ('image_prompt' in p && !bookend && !out.media) out.image_prompt = str(p.image_prompt, 400);
   if ('layout' in p && !bookend) {
     if (!MIDDLE_LAYOUTS.includes(p.layout)) fail(`unknown layout "${String(p.layout).slice(0, 30)}"`);
     if (p.layout === 'showcase' && !out.media) fail('showcase needs an attached screenshot');
@@ -122,6 +129,15 @@ export function applyPlanEdit(plan, patch, { media = [] } = {}) {
     const shown = next.scenes.map(s => s.media).filter(Boolean);
     if (new Set(shown).size !== shown.length) fail('each image can be shown in one scene only');
   }
+  if ('presenterMode' in patch) {
+    if (!next.presenter) fail('this video has no presenter');
+    if (!['always', 'scenes'].includes(patch.presenterMode)) fail('presenterMode must be "always" or "scenes"');
+    next.presenter = { ...next.presenter, mode: patch.presenterMode };
+    applyPresenterMode(next);
+  }
+  if (next.scenes.some(s => s.type === 'presenter') && !next.presenter) fail('this video has no presenter — describe one first (e.g. in chat)');
+  // Switching one scene off ends "on every scene".
+  if (next.presenter?.mode === 'always' && next.scenes.some(s => s.type === 'narrated' && s.speech)) next.presenter = { ...next.presenter, mode: 'scenes' };
   if ('order' in patch) {
     const o = patch.order;
     const n = plan.scenes.length;

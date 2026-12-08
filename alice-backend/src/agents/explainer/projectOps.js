@@ -57,7 +57,10 @@ function presenterView(state, dir) {
   const p = presenterFrame(state.plan.presenter);
   const picked = pickedPortrait(state);
   const current = picked ?? (state.portraitFile && existsSync(join(dir, state.portraitFile)) ? state.portraitFile : null);
-  return { description: p.description, gender: p.gender ?? null, frame: p.frame, current, picked: !!picked, choices: portraitChoices(state, dir) };
+  return {
+    description: p.description, gender: p.gender ?? null, frame: p.frame, mode: p.mode === 'always' ? 'always' : 'scenes',
+    scenes: state.plan.scenes.filter(s => s.type === 'presenter').length, current, picked: !!picked, choices: portraitChoices(state, dir),
+  };
 }
 
 // readProject() reports busy=true while the caller holds the lock; report the state after the change instead.

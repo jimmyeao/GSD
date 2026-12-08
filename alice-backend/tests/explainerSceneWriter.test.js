@@ -126,7 +126,7 @@ describe('staticCheck catches silent no-op selectors and emoji', () => {
     assert.match(p, /nothing has id "scene-6"/);
   });
   it('does not mistake hex colours for ids', () => {
-    assert.deepEqual(staticCheck(good('scene-1').replace('#root{', '#root{color:#ffffff;background:#0b1020;'), 'scene-1', 'Inter'), []);
+    assert.deepEqual(staticCheck(good('scene-1').replace('#root{', '#root{color:#ffffff;border-color:#0b1020;'), 'scene-1', 'Inter'), []);
   });
   it('rejects emoji', () => {
     assert.match(staticCheck(good('scene-1', 'Hi 😊'), 'scene-1', 'Inter').join(), /emoji/);

@@ -23,11 +23,12 @@ import { fileURLToPath } from 'node:url';
 import { config } from '../../config.js';
 import { videoQueue } from '../../services/videoQueue.js';
 import { LLMUnavailableError, complete } from '../llmClient.js';
-import { planExplainer, presenterFrame } from './planner.js';
-import { voicePhase, comfyPhase, presenterPhase, backgroundFile } from './assets.js';
+import { planExplainer, presenterFrame, applyPresenterMode } from './planner.js';
+import { voicePhase, comfyPhase, presenterPhase, worldImageFile } from './assets.js';
+import { adaptsCatalog } from './director.js';
 import { focusPhase } from './focus.js';
 import { captureSite, harvestCapture } from './capture.js';
-import { layoutTimeline, buildIndexHtml, alignScriptWords, SAFE_AREAS } from './timeline.js';
+import { layoutTimeline, buildIndexHtml, alignScriptWords, safeArea } from './timeline.js';
 import { buildSceneHtml, runVisualPhase, migratePlan, visualScripts } from './visuals/index.js';
 import { writeScenes } from './sceneWriter.js';
 import { critiqueVideo, critiqueActions, critiqueMode } from './critique.js';
@@ -197,9 +198,16 @@ async function addSiteCapture(dir, ctx, url, onProgress) {
   }
 }
 
+/** Older saved plans → the current shape (visual kinds, presenter frame and mode). */
+export function preparePlan(plan) {
+  migratePlan(plan);
+  if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
+  return applyPresenterMode(plan);
+}
+
 const logoOf = (ctx) => ctx.images?.find(i => i.kind === 'logo')?.file;
 
-function writeComposition(dir, plan, assets, { musicFile, portraitFile, logoFile, onWarning }) {
+function writeComposition(dir, plan, assets, { musicFile, portraitFile, logoFile, worldFile, onWarning }) {
   const slots = layoutTimeline(plan.scenes, assets);
   const style = resolveStyle(plan);
   // Project metadata HyperFrames Studio shows (name) and uses (asset paths).
@@ -207,7 +215,7 @@ function writeComposition(dir, plan, assets, { musicFile, portraitFile, logoFile
   if (!existsSync(join(dir, 'hyperframes.json'))) {
     writeFileSync(join(dir, 'hyperframes.json'), JSON.stringify({ paths: { blocks: 'compositions', components: 'compositions/components', assets: 'assets' }, media: { autoProxy: true } }, null, 2));
   }
-  writeFileSync(join(dir, 'index.html'), buildIndexHtml(plan, assets, { musicFile, portraitFile, scripts: visualScripts(plan) }));
+  writeFileSync(join(dir, 'index.html'), buildIndexHtml(plan, assets, { musicFile, portraitFile, logoFile, worldFile, scripts: visualScripts(plan) }));
   plan.scenes.forEach((_, i) => writeTemplateScene(dir, plan, assets, slots, i, { style, logoFile, onWarning }));
   return slots;
 }
@@ -219,7 +227,7 @@ function writeTemplateScene(dir, plan, assets, slots, i, { style = resolveStyle(
     style, palette: plan.palette, font: plan.font, duration: slots[i].duration, words: assets[i].words ?? [],
     mediaFile: assets[i].mediaFile, mediaSize: assets[i].mediaSize, mediaFocus: assets[i].mediaFocus, mediaVideo: assets[i].mediaVideo,
     logoFile: (scene.type === 'title' || scene.type === 'outro') ? logoFile : undefined,
-    canvas: SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated, visualAsset: assets[i].visual,
+    canvas: safeArea(scene, plan), visualAsset: assets[i].visual,
   }, { onWarning }));
 }
 
@@ -257,24 +265,22 @@ export async function critiqueCreativeScenes(dir, plan, assets, slots, scenes, {
  * @returns {Promise<{file, slots, assets, voice, engine}>}
  */
 export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick = () => null } = {}, onProgress = () => {}) {
-  migratePlan(plan);
-  if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
+  preparePlan(plan);
   const { assets, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   await focusPhase(dir, plan, assets, { onProgress });
   for (const [i, scene] of plan.scenes.entries()) {
     const a = assets[i];
     if (scene.type === 'presenter') { a.clipDur = a.clipSeconds; a.voiceFile = a.ttsFile; a.voiceDur = a.ttsDur; }
     if (a.ttsDur) a.words = alignScriptWords(scene.speech, [], a.ttsDur);
-    // Backgrounds already made (a picked version, or cached from a render) show in the draft too.
-    if (scene.type === 'narrated' && scene.image_prompt && !a.mediaFile) {
-      const bg = pick('background', i) ?? (existsSync(join(dir, backgroundFile(scene.image_prompt))) ? backgroundFile(scene.image_prompt) : null);
-      if (bg) a.imageFile = bg;
-    }
+    // A background picked/uploaded for this scene in the Studio shows over the world.
+    if (!a.mediaFile) { const bg = pick('background', i); if (bg) a.imageFile = bg; }
   }
+  // The world image shows in the draft once a render has made it.
+  const world = worldImageFile(plan);
   // CPU-made visuals appear in the animatic; GPU ones render as placeholders.
   const durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
   for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images, durations })) onProgress(`⚠ ${w}`);
-  const slots = writeComposition(dir, plan, assets, { portraitFile, logoFile: logoOf(ctx), onWarning: (w) => onProgress(`⚠ ${w}`) });
+  const slots = writeComposition(dir, plan, assets, { portraitFile, logoFile: logoOf(ctx), worldFile: world && existsSync(join(dir, world)) ? world : null, onWarning: (w) => onProgress(`⚠ ${w}`) });
   onProgress('Rendering storyboard animatic…');
   const file = await renderProject(dir, join(dir, 'animatic.mp4'), { quality: 'draft', fps: 24 });
   return { file, slots, assets, voice: chosen, engine };
@@ -292,8 +298,7 @@ export async function produceVideo(dir, plan, ctx, o = {}, onProgress = () => {}
 }
 
 async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu, pick = () => null, portraitFile = null }, onProgress) {
-  migratePlan(plan);
-  if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
+  preparePlan(plan);
   const { assets, voiceRefFile, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   // Before ComfyUI starts: the vision model needs ~15 GB (cached after the animatic).
   await focusPhase(dir, plan, assets, { onProgress });
@@ -339,11 +344,14 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
   }
 
   writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
-  writeFileSync(join(dir, 'assets.json'), JSON.stringify({ assets, musicFile: media.musicFile, logoFile: logoOf(ctx) }, null, 2));
-  const slots = writeComposition(dir, plan, assets, { musicFile: media.musicFile, logoFile: logoOf(ctx), onWarning: (w) => media.warnings.push(w) });
+  writeFileSync(join(dir, 'assets.json'), JSON.stringify({ assets, musicFile: media.musicFile, logoFile: logoOf(ctx), worldFile: media.worldFile }, null, 2));
+  const slots = writeComposition(dir, plan, assets, { musicFile: media.musicFile, logoFile: logoOf(ctx), worldFile: media.worldFile, onWarning: (w) => media.warnings.push(w) });
   let scenes = plan.scenes.map((_, i) => ({ index: i, source: 'layout', rounds: 0 }));
   let critique = [];
-  if (creative) {
+  // Qwen writes a scene's graphics in creative mode, or when the director gave
+  // it a catalogue component to adapt (only real source can make those).
+  const written = plan.scenes.map((s, i) => creative || adaptsCatalog(s)).map((w, i) => (w ? i : -1)).filter(i => i >= 0);
+  if (written.length) {
     // ComfyUI just finished, so vllm-laguna is still restarting — wait for a
     // real answer first, or every scene's first attempt fails at once.
     onProgress('Waiting for the LLM to write scene graphics…');
@@ -355,9 +363,9 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
     const sceneInfo = slots.map((s, i) => ({
       duration: s.duration, words: assets[i].words ?? [], mediaFile: assets[i].mediaFile, mediaSize: assets[i].mediaSize, mediaFocus: assets[i].mediaFocus, mediaVideo: assets[i].mediaVideo,
       logoFile: (plan.scenes[i].type === 'title' || plan.scenes[i].type === 'outro') ? logoFile : undefined,
-      visualAsset: assets[i].visual,
+      visualAsset: assets[i].visual, canvas: safeArea(plan.scenes[i], plan),
     }));
-    scenes = await withLLM(() => writeScenes(dir, plan, sceneInfo, { llm: explainerLLM(), check: checkProject, slots, onProgress }), { onProgress });
+    scenes = await withLLM(() => writeScenes(dir, plan, sceneInfo, { llm: explainerLLM(), check: checkProject, slots, onProgress, only: written }), { onProgress });
     scenes = scenes.map(s => ({ ...s, source: s.source === 'fallback' ? 'layout' : 'llm' }));
     critique = await critiqueCreativeScenes(dir, plan, assets, slots, scenes, { logoFile, warnings: media.warnings, onProgress });
   }
@@ -397,8 +405,10 @@ export async function recomposeExplainer(id, onProgress = () => {}) {
   const dir = projectDir(id);
   const plan = migratePlan(JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8')));
   if (plan.presenter) plan.presenter = presenterFrame(plan.presenter);
-  const { assets, musicFile, logoFile } = JSON.parse(readFileSync(join(dir, 'assets.json'), 'utf8'));
-  writeComposition(dir, plan, assets, { musicFile, logoFile: logoFile && existsSync(join(dir, logoFile)) ? logoFile : undefined });
+  // (No presenter mode here: recomposing can't make presenter clips.)
+  const { assets, musicFile, logoFile, worldFile } = JSON.parse(readFileSync(join(dir, 'assets.json'), 'utf8'));
+  const usable = (f) => (f && existsSync(join(dir, f)) ? f : undefined);
+  writeComposition(dir, plan, assets, { musicFile, logoFile: usable(logoFile), worldFile: usable(worldFile) });
   onProgress('Rendering video…');
   return renderProject(dir, join(dir, 'out.mp4'));
 }

@@ -63,9 +63,8 @@ function parseJson(reply) {
 }
 
 /** Validate raw picks against the menu and the scenes. Returns { overlay, scenes: [{transition, items, why}] }. */
-export function normalizeEffects(raw, plan, menu, { creative }) {
+export function normalizeEffects(raw, plan, menu, { creative, writers = sceneWriters(plan, creative) }) {
   const byName = new Map(menu.map(m => [m.name, m]));
-  const writers = sceneWriters(plan, creative);
   const last = plan.scenes.length - 1;
   const overlay = byName.get(raw?.overlay)?.role === 'overlay' ? raw.overlay : '';
   const pool = POOL[ENERGETIC.has(plan.style) ? 'energetic' : 'calm'];

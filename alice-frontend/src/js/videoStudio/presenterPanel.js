@@ -8,9 +8,9 @@ import { el, errorText } from './dom.js';
 
 /**
  * @param {object} project  GET /projects/:id (project.presenter set)
- * @param {{onGender: (gender) => Promise<void>, onFrame: (frame) => Promise<void>, onGenerate: () => Promise<void>, onPick: (file) => Promise<void>}} h
+ * @param {{onGender: (gender) => Promise<void>, onMode: (mode) => Promise<void>, onFrame: (frame) => Promise<void>, onGenerate: () => Promise<void>, onPick: (file) => Promise<void>}} h
  */
-export function renderPresenterPanel(project, { onGender, onFrame, onGenerate, onPick }) {
+export function renderPresenterPanel(project, { onGender, onMode, onFrame, onGenerate, onPick }) {
   const pr = project.presenter;
   const editable = (project.stage === 'storyboard' || project.stage === 'done') && !project.busy;
   const status = el('span', { class: 'vs-status' });
@@ -30,6 +30,12 @@ export function renderPresenterPanel(project, { onGender, onFrame, onGenerate, o
     title: 'Changes the portrait and the narration voice (needs new portrait options)', onclick: act(() => onGender(g)),
   }, label);
 
+  const modeBtn = (mode, label) => el('button', {
+    class: `vs-btn${(pr.mode ?? 'scenes') === mode ? ' active' : ''}`, disabled: !editable || (pr.mode ?? 'scenes') === mode,
+    title: mode === 'always' ? 'One continuous host on every speaking scene (~3-4 GPU min per second of speech)' : 'Only the scenes ticked "Presenter" in the storyboard',
+    onclick: act(() => onMode(mode)),
+  }, label);
+
   const current = pr.currentUrl
     ? el('img', { class: `vs-portrait-main${round ? ' round' : ''}`, src: pr.currentUrl, alt: 'Presenter portrait' })
     : el('div', { class: 'vs-asset-empty' }, 'No portrait yet — generate options below, or one is made in the full render');
@@ -44,8 +50,10 @@ export function renderPresenterPanel(project, { onGender, onFrame, onGenerate, o
   return el('div', { class: 'vs-presenter' },
     el('div', { class: 'vs-field-label' }, 'Presenter'),
     el('div', { class: 'vs-row' }, genderBtn('female', 'Woman'), genderBtn('male', 'Man')),
+    el('div', { class: 'vs-field-label' }, 'Scenes', el('span', { class: 'vs-hint' }, ` · on ${pr.scenes ?? 0} scene(s)`)),
+    el('div', { class: 'vs-row' }, modeBtn('always', 'Every scene'), modeBtn('scenes', 'Chosen scenes')),
     el('div', { class: 'vs-field-label' }, 'Frame'),
-    el('div', { class: 'vs-row' }, frameBtn('box', 'Panel'), frameBtn('circle', 'Circle')),
+    el('div', { class: 'vs-row' }, frameBtn('box', 'Panel'), frameBtn('circle', 'Host circle')),
     el('div', { class: 'vs-field-label' }, 'Portrait', el('span', { class: 'vs-hint' }, pr.picked ? ' · your pick' : pr.current ? ' · made by the pipeline' : '')),
     current,
     el('div', { class: 'vs-hint' }, pr.description),

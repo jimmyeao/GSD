@@ -107,6 +107,7 @@ export class VideoStudio {
       : this.tab === 'style' ? renderStylePicker(p, { onApply: edit })
         : this.tab === 'presenter' ? renderPresenterPanel(p, {
           onGender: (gender) => edit({ presenterGender: gender }),
+          onMode: (mode) => edit({ presenterMode: mode }),
           onFrame: (frame) => edit({ presenterFrame: frame }),
           onGenerate: () => step(videoApi.portraits(p.convId), 'Generating presenter portrait options'),
           onPick: (file) => update(videoApi.pickPortrait(p.convId, file)),
@@ -218,6 +219,9 @@ export class VideoStudio {
           try { const { url } = await videoApi.studioLink(p.convId); window.open(url, '_blank', 'noopener'); } catch (err) { this._toast(errorText(err)); }
         },
       }, 'Open in HyperFrames Studio'));
+    } else if (p.stage === 'rendering') {
+      out.push(el('button', { class: 'vs-btn', disabled: true, title: 'HyperFrames Studio opens when the render finishes' }, 'Open in HyperFrames Studio'));
+      out.push(el('span', { class: 'vs-hint' }, 'Studio is available when the render finishes.'));
     }
     return el('div', { class: 'vs-actions' }, out);
   }

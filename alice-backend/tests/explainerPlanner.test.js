@@ -43,7 +43,8 @@ describe('normalizePlan', () => {
     assert.equal(p.scenes[0].type, 'title');
     assert.equal(p.scenes.at(-1).type, 'outro');
     assert.ok(!p.scenes.some(s => s.headline === 'empty, dropped'));
-    assert.ok(p.scenes.find(s => s.headline === 'X' && s.type === 'narrated').image_prompt);
+    // No invented background prompt (the headline made junk like "Why Teams *Switch*, cinematic photo").
+    assert.equal(p.scenes.find(s => s.headline === 'X' && s.type === 'narrated').image_prompt, '');
   });
 
   it('demotes presenter scenes when presenter is disabled', () => {
