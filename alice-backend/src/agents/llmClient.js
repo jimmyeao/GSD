@@ -3,15 +3,14 @@
  *
  * All Alice model roles (general/coder/mail) are served behind a LiteLLM
  * gateway in front of vLLM, which only speaks OpenAI-compat — there is no
- * Ollama-native /api/chat endpoint anymore. `opts.noThink` maps to both
- * `reasoning_effort: 'low'` (gpt-oss family) and Qwen3's
- * `chat_template_kwargs.enable_thinking: false` (the only switch Qwen3.6
- * honours — it ignores reasoning_effort). Each backend ignores the other's.
+ * Ollama-native /api/chat endpoint anymore. `opts.noThink` maps to
+ * `chat_template_kwargs.enable_thinking: false` only: Qwen4 rejects a request
+ * that also carries `reasoning_effort` ("conflict thinking settings").
  */
 
 import { config } from '../config.js';
 
-const NO_THINK = { reasoning_effort: 'low', chat_template_kwargs: { enable_thinking: false } };
+const NO_THINK = { chat_template_kwargs: { enable_thinking: false } };
 
 function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };
