@@ -120,6 +120,7 @@ export function storyboardMarkdown(plan, slots, ctx) {
     const v = visualOf(s);
     const graphics = v.kind === 'three' ? `🧊 3D ${v.spec.template.replace(/-/g, ' ')}${v.spec.items ? `: ${v.spec.items.join(' · ')}` : ''}`
       : v.kind === 'blender' ? `🎬 Blender ${v.spec.template.replace(/-/g, ' ')}${v.spec.text ? `: ${v.spec.text.replace(/\*/g, '')}` : ''} (rendered in the full video)`
+      : v.kind === 'stock' ? `🎞 stock footage: ${v.spec.query}`
       : v.kind === 'diagram' ? `diagram (${v.spec.layout}): ${(v.spec.nodes ?? []).map(n => n.label).join(' → ')}`
       : s.media ? (ctx.images?.find(i => i.id === s.media)?.kind === 'video' ? `🎬 site demo footage: ${mediaName(s.media)}` : `🖼 ${String(mediaName(s.media)).startsWith('site: ') ? 'from the website' : 'your image'}: ${String(mediaName(s.media)).replace(/^site: /, '')}`)
       : s.type === 'title' || s.type === 'outro' ? `${s.type} card`

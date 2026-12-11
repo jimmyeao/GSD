@@ -19,6 +19,8 @@ import { regenerateAsset, uploadBackground, regenerable } from './regenerate.js'
 import { newPortraits, portraitChoices, addPortraitChoices } from './portraits.js';
 import { presenterFrame } from './planner.js';
 import { videoQueue } from '../../services/videoQueue.js';
+import { availableVisualKinds, visualOf } from './visuals/index.js';
+import { stockCredit } from './visuals/stock.js';
 
 export { isBusy };
 
@@ -47,6 +49,8 @@ export function readProject(convId) {
     bins: plan ? sceneBins(state.assetBin, plan, dir, o.voice) : [],
     regenerable: plan ? plan.scenes.map((_, i) => regenerable(plan, i, { portraitFile: state.portraitFile })) : [],
     presenter: presenterView(state, dir),
+    visualKinds: availableVisualKinds(),
+    stockCredits: plan ? plan.scenes.map(s => (visualOf(s).kind === 'stock' ? stockCredit(dir, visualOf(s).spec) : null)) : [],
     updatedAt: statSync(join(dir, 'state.json')).mtimeMs,
   };
 }

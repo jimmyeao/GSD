@@ -54,6 +54,7 @@ export function renderStoryboard(project, { onSave, assets }) {
   const editable = (project.stage === 'storyboard' || project.stage === 'done') && !project.busy;
   const assetsChangeable = ['storyboard', 'done'].includes(project.stage) && !project.busy;
   const library = (project.images ?? []).filter(m => m.kind !== 'logo');
+  const stockOn = (project.visualKinds ?? []).includes('stock');
   let order = plan.scenes.map((_, i) => i);
   const edits = {}; // original scene index → field edits
   const dirty = () => { saveBtn.disabled = !editable; status.textContent = editable ? 'Unsaved changes' : ''; };
@@ -125,20 +126,33 @@ export function renderStoryboard(project, { onSave, assets }) {
         el('option', { value: 'layout', selected: visualKind === 'layout' }, 'Standard layout'),
         el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'),
         el('option', { value: 'three', selected: visualKind === 'three' }, '3D'),
-        el('option', { value: 'blender', selected: visualKind === 'blender' }, 'Cinematic 3D clip (Blender)'));
+        el('option', { value: 'blender', selected: visualKind === 'blender' }, 'Cinematic 3D clip (Blender)'),
+        stockOn || visualKind === 'stock' ? el('option', { value: 'stock', selected: visualKind === 'stock' }, 'Stock footage (real video)') : null);
       kind.addEventListener('change', () => {
         const points = (e.steps?.length ? e.steps : e.bullets).slice(0, 5);
         set(i, 'visual', kind.value === 'diagram'
           ? { kind: 'diagram', spec: { layout: 'flow', nodes: points.slice(0, 4).map(label => ({ label })) } }
           : kind.value === 'three' ? { kind: 'three', spec: { template: 'orbit-reveal', items: points.length >= 2 ? points : ['First point', 'Second point'] } }
             : kind.value === 'blender' ? { kind: 'blender', spec: { template: 'text-3d', hdri: 'studio' } }
+              : kind.value === 'stock' ? { kind: 'stock', spec: { query: String(e.headline ?? '').replace(/\*/g, '').slice(0, 60) } }
               : { kind: 'layout', spec: {} });
         rerender();
       });
       body.append(field('Graphics', kind));
     }
 
-    if (visualKind === 'blender') {
+    if (visualKind === 'stock') {
+      const spec = e.visual.spec ?? {};
+      const query = el('input', { class: 'vs-input', disabled: ro, value: spec.query ?? '', placeholder: 'e.g. server room blue lights' });
+      const another = el('button', { class: 'vs-btn', disabled: ro, title: 'Use the next search result instead (save, then rebuild the animatic)' }, 'Another clip');
+      query.addEventListener('input', () => set(i, 'visual', { kind: 'stock', spec: { query: query.value } }));
+      another.addEventListener('click', () => { set(i, 'visual', { kind: 'stock', spec: { query: query.value, skip: ((spec.skip ?? 0) + 1) % 10 } }); rerender(); });
+      const credit = project.stockCredits?.[i];
+      body.append(field('Footage search', query, '2-5 words describing the shot; no brand names. Fetched when the animatic is built'),
+        el('div', { class: 'vs-row' }, another, credit
+          ? el('span', { class: 'vs-hint' }, 'Video by ', el('a', { href: /^https:\/\//.test(credit.page ?? '') ? credit.page : undefined, target: '_blank', rel: 'noopener noreferrer' }, credit.author || 'unknown'), ` on ${credit.provider === 'pexels' ? 'Pexels' : 'Pixabay'}`)
+          : el('span', { class: 'vs-hint' }, spec.skip ? `result ${spec.skip + 1}` : 'not fetched yet')));
+    } else if (visualKind === 'blender') {
       const spec = e.visual.spec ?? {};
       const hasLogo = (project.images ?? []).some(m => m.kind === 'logo');
       const photos = library.filter(m => m.kind !== 'video');
