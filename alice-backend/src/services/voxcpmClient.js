@@ -44,16 +44,52 @@ export async function voxcpmStyle(voice) {
 }
 
 /** Synthesize one line with a cloned voice. Returns a WAV buffer (48 kHz). */
-export async function voxcpmSpeak(text, voice) {
+export async function voxcpmSpeak(text, voice, { timeoutMs = 180_000 } = {}) {
   const res = await fetch(`${URL_()}/tts`, {
     method: 'POST', headers: authHeaders(), body: JSON.stringify({ text, voice }),
-    signal: AbortSignal.timeout(180_000), // first call includes the ~20 s model load
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const msg = await res.text().catch(() => '');
     throw new Error(`VoxCPM2 ${res.status}: ${msg.slice(0, 200)}`);
   }
   return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * How long a cold model load may take. Normally ~20 s, but under memory
+ * pressure (vLLM + other services on the shared unified memory) the kernel
+ * compacts memory for every allocation and loads have taken up to ~14 min —
+ * long enough that a 3-minute timeout silently swapped the cloned voice for Kokoro.
+ */
+export const VOXCPM_LOAD_TIMEOUT_MS = 20 * 60_000;
+
+/** Is the model loaded right now? null = service unreachable. */
+export async function voxcpmLoaded() {
+  if (!URL_()) return null;
+  try {
+    const res = await fetch(`${URL_()}/health`, { signal: AbortSignal.timeout(3_000) });
+    return res.ok ? !!(await res.json()).loaded : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Make sure the model is loaded before a batch of lines, waiting up to
+ * VOXCPM_LOAD_TIMEOUT_MS for a slow load (the server loads on the first
+ * /tts request, so a short warm-up line triggers it). Throws if the
+ * service is down or the load doesn't finish in time.
+ */
+export async function voxcpmWarm(voice, { onProgress = () => {}, timeoutMs = VOXCPM_LOAD_TIMEOUT_MS, speak = voxcpmSpeak, loaded = voxcpmLoaded } = {}) {
+  const state = await loaded();
+  if (state === true) return;
+  if (state === null) throw new Error('the VoxCPM2 service is not reachable');
+  onProgress('Loading the VoxCPM2 voice model (can take a few minutes when memory is busy)…');
+  const t0 = Date.now();
+  await speak('Ready.', voice, { timeoutMs });
+  const s = Math.round((Date.now() - t0) / 1000);
+  onProgress(`VoxCPM2 voice model ready (${s} s)`);
 }
 
 /** Free its GPU memory for ComfyUI. Never throws. */

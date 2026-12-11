@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { config } from '../../config.js';
 import { generateImage } from '../comfyClient.js';
-import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload } from '../../services/voxcpmClient.js';
+import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload, voxcpmWarm } from '../../services/voxcpmClient.js';
 import { BACKGROUND_SUFFIX, fetchComfyOutput, voicePhase, presenterPhase, pickVoice, assetKey } from './assets.js';
 import { loadLexicon, lexiconFor, applyPronunciations } from './pronounce.js';
 import { binKeys } from './assetBin.js';
@@ -59,12 +59,13 @@ async function newPresenterClip(dir, plan, ctx, i, { gpu, onProgress, voice, por
   return { file: assets[i].clipFile, source: 'regenerated' };
 }
 
-async function newVoiceTake(dir, plan, i, { voice, onProgress, speak = voxcpmSpeak, available = voxcpmAvailable, unload = voxcpmUnload }) {
+async function newVoiceTake(dir, plan, i, { voice, onProgress, speak = voxcpmSpeak, available = voxcpmAvailable, unload = voxcpmUnload, warm = voxcpmWarm }) {
   const chosen = voice || pickVoice(plan.presenter);
   if (!(await available(chosen))) fail('New voice takes need the VoxCPM2 voice service (voxcpm-tts on this box), which isn\'t reachable right now (Kokoro reads a line the same way every time — reword it instead).');
   const spoken = applyPronunciations(plan.scenes[i].speech, lexiconFor(loadLexicon(plan.pronunciations), 'tts'));
   onProgress(`New voice take for scene ${i + 1} (VoxCPM2 · ${chosen})…`);
   try {
+    await warm(chosen, { onProgress });
     const buf = await speak(spoken, chosen);
     const file = `assets/tts-${assetKey('voxcpm', chosen, spoken)}-${short(buf)}.wav`;
     writeFileSync(join(dir, file), buf);

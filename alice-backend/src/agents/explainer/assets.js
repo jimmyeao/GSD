@@ -30,7 +30,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { textToSpeech } from '../../services/ttsService.js';
-import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload, voxcpmStyle } from '../../services/voxcpmClient.js';
+import { voxcpmAvailable, voxcpmSpeak, voxcpmUnload, voxcpmStyle, voxcpmWarm } from '../../services/voxcpmClient.js';
 import { generateImage } from '../comfyClient.js';
 import { generateTalkingHead } from '../talkingHeadClient.js';
 import { lipSyncClip } from './lipSync.js';
@@ -91,7 +91,7 @@ function dropCache(kind, filename) {
  * attached-media wiring. Returns per-scene assets:
  *   { ttsFile, ttsDur, voiceFile?, voiceDur?, clipSeconds?, mediaFile? }
  */
-export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null, style: styleFn = voxcpmStyle } = {}) {
+export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null, style: styleFn = voxcpmStyle, warm: warmFn = voxcpmWarm } = {}) {
   const chosen = voice || pickVoice(plan.presenter);
   // One engine per video (never a mix of voices): VoxCPM2 (local service)
   // when it's reachable and has this voice cloned, else Kokoro.
@@ -99,7 +99,12 @@ export async function voicePhase(dir, plan, { voice, images = [], onProgress = (
   // VoxCPM delivery style (refs/<voice>.style): part of the cache key, so a new style re-records.
   const style = engine === 'voxcpm' ? await styleFn(chosen) : '';
   const vkey = (...parts) => (style ? assetKey(engine, chosen, ...parts, `style:${style}`) : assetKey(engine, chosen, ...parts));
-  const speak = engine === 'voxcpm' ? (text) => voxcpmSpeak(text, chosen) : (text) => textToSpeech(text, { voice: chosen });
+  // VoxCPM2: wait for its model load (minutes under memory pressure) before the
+  // first line that needs recording, rather than timing out into Kokoro.
+  let warm = null;
+  const speak = engine === 'voxcpm'
+    ? async (text) => { await (warm ??= warmFn(chosen, { onProgress })); return voxcpmSpeak(text, chosen); }
+    : (text) => textToSpeech(text, { voice: chosen });
   // Both engines read the Kokoro-style respellings correctly (verified by ear).
   const lexicon = loadLexicon(plan.pronunciations);
   const ttsLex = lexiconFor(lexicon, 'tts');
