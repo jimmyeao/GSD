@@ -31,6 +31,7 @@ import httpProxy from 'http-proxy';
 import { config } from '../../config.js';
 import { projectDir } from './pipeline.js';
 import { HYPERFRAMES_CLI_ARGS, hyperframesEnv, NODE22 } from './hyperframesCli.js';
+import { load, save, hasStudioEdits, compositionMtime } from './session.js';
 
 export const STUDIO_PORT = Number(process.env.STUDIO_PORT ?? 5010);
 export const STUDIO_PUBLIC_URL = (process.env.STUDIO_PUBLIC_URL ?? 'https://studio.alice.deviousweb.com').replace(/\/$/, '');
@@ -51,6 +52,23 @@ const secret = () => {
 export function studioLink(projectId, userId) {
   const t = jwt.sign({ p: projectId, u: userId, k: 'open', n: randomUUID() }, secret(), { expiresIn: LINK_TTL });
   return `${STUDIO_PUBLIC_URL}/__alice/open?t=${encodeURIComponent(t)}`;
+}
+
+/**
+ * Studio stamps data-hf-id attributes into every composition file when it
+ * starts, which bumps their mtimes. That is not a hand edit, so a project
+ * that had none before the launch is re-baselined once Studio is up.
+ * @returns {() => void} call after Studio is listening
+ */
+export function studioStampBaseline(dir) {
+  const before = load(dir);
+  if (!before || before.stage !== 'done' || hasStudioEdits(dir, before)) return () => {};
+  return () => {
+    const state = load(dir);
+    if (state?.stage !== 'done' || state.composedAt !== before.composedAt || state.handEdited) return;
+    state.composedAt = compositionMtime(dir);
+    save(dir, state);
+  };
 }
 
 // ── Studio instances ─────────────────────────────────────────────────────
@@ -99,6 +117,7 @@ async function ensureInstance(projectId) {
   if (!port) throw new Error('no free Studio port');
 
   const dir = projectDir(projectId);
+  const rebaseline = studioStampBaseline(dir);
   const proc = spawn(NODE22, [...HYPERFRAMES_CLI_ARGS, 'preview', '--no-open', '--foreground', '--force-new', '--port', String(port)], { cwd: dir, env: hyperframesEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   proc.stderr.on('data', d => { const l = d.toString().trim(); if (/error/i.test(l)) console.warn(`[studio ${projectId}] ${l.slice(0, 300)}`); });
   proc.on('exit', () => { if (instances.get(projectId)?.proc === proc) instances.delete(projectId); });
@@ -106,6 +125,7 @@ async function ensureInstance(projectId) {
   instances.set(projectId, inst);
   console.log(`[studio] starting ${projectId} on 127.0.0.1:${port}`);
   try { await inst.ready; } catch (err) { stopInstance(projectId); throw err; }
+  try { rebaseline(); } catch (err) { console.warn(`[studio ${projectId}] baseline: ${err.message}`); }
   return inst;
 }
 

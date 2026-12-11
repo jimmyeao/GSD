@@ -42,7 +42,7 @@ export function renderPreview(project, { onCritique } = {}) {
     class: 'vs-marker', onclick: () => seek(i), title: project.plan?.scenes[i]?.headline ?? '',
   }, `${i + 1} · ${fmtTime(s.start)}`)));
 
-  wrap.append(
+  wrap.append(...[
     sources.length > 1 ? tabs : null,
     draft && project.files?.final ? el('div', { class: 'vs-hint' }, '"Previous render" is the last full video — it shows the old style and storyboard until you render again.') : null,
     project.animaticStale ? el('div', { class: 'vs-banner' }, 'The storyboard was edited after this animatic — rebuild it to see the changes.') : null,
@@ -52,6 +52,6 @@ export function renderPreview(project, { onCritique } = {}) {
       seek, onAction: onCritique, canEdit: !project.busy,
       canFix: project.stage === 'storyboard' && !project.busy,
     }),
-  );
+  ].filter(Boolean)); // native append() would print null as "null"
   return wrap;
 }

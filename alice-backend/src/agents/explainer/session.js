@@ -275,8 +275,8 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
     if (state.stage === 'done' && RENDER_EDITS.test(message)) {
       progress('Rendering your Studio edits…');
       const file = await renderProject(dir, join(dir, 'out.mp4'));
+      state.handEdited = hasStudioEdits(dir, state); // only real Studio edits keep the composition locked
       state.composedAt = compositionMtime(dir);
-      state.handEdited = true;
       save(dir, state);
       const url = await ui.saveVideo(file, state.plan.title);
       ui.say(`**${state.plan.title}** — rendered with your Studio edits.\n\n[Download video](${url})\n\n<video controls width="640" src="${url}"></video>${studioLine(id, ui)}`);
