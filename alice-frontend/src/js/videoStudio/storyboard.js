@@ -8,6 +8,7 @@
 
 import { el, lines, fmtTime } from './dom.js';
 import { renderAssetBin } from './assetBin.js';
+import { generatedFields } from './generatedFields.js';
 
 const THREE_TEMPLATES = {
   'orbit-reveal': 'Floating panels (key points)', 'exploded-view': 'Exploded layers (what\'s inside)',
@@ -83,12 +84,13 @@ export function renderStoryboard(project, { onSave, assets }) {
     const body = el('div', { class: 'vs-scene-body' });
     const ro = !editable;
 
-    const speech = el('textarea', { class: 'vs-input', rows: 3, disabled: ro || bookend, value: e.speech ?? '' });
+    const speech = el('textarea', { class: 'vs-input', rows: 3, disabled: ro, value: e.speech ?? '' });
     const count = el('span', { class: 'vs-hint' });
     const countWords = () => { const n = words(speech.value); count.textContent = `${n}/${MAX_SPEECH_WORDS} words`; count.classList.toggle('vs-over', n > MAX_SPEECH_WORDS); };
     speech.addEventListener('input', () => { countWords(); set(i, 'speech', speech.value); });
     countWords();
-    if (!bookend) body.append(field('Voiceover', speech, count));
+    // Bookends may speak too (e.g. an outro tagline); empty means a silent card.
+    body.append(field(bookend ? 'Voiceover (optional)' : 'Voiceover', speech, count));
 
     if (!bookend && plan.presenter) {
       // Presenter on/off for this scene (lip-synced to its voiceover in the full render).
@@ -127,7 +129,8 @@ export function renderStoryboard(project, { onSave, assets }) {
         el('option', { value: 'diagram', selected: visualKind === 'diagram' }, 'Diagram'),
         el('option', { value: 'three', selected: visualKind === 'three' }, '3D'),
         el('option', { value: 'blender', selected: visualKind === 'blender' }, 'Cinematic 3D clip (Blender)'),
-        stockOn || visualKind === 'stock' ? el('option', { value: 'stock', selected: visualKind === 'stock' }, 'Stock footage (real video)') : null);
+        stockOn || visualKind === 'stock' ? el('option', { value: 'stock', selected: visualKind === 'stock' }, 'Stock footage (real video)') : null,
+        el('option', { value: 'generated', selected: visualKind === 'generated' }, 'Generated footage (AI video)'));
       kind.addEventListener('change', () => {
         const points = (e.steps?.length ? e.steps : e.bullets).slice(0, 5);
         set(i, 'visual', kind.value === 'diagram'
@@ -135,13 +138,15 @@ export function renderStoryboard(project, { onSave, assets }) {
           : kind.value === 'three' ? { kind: 'three', spec: { template: 'orbit-reveal', items: points.length >= 2 ? points : ['First point', 'Second point'] } }
             : kind.value === 'blender' ? { kind: 'blender', spec: { template: 'text-3d', hdri: 'studio' } }
               : kind.value === 'stock' ? { kind: 'stock', spec: { query: String(e.headline ?? '').replace(/\*/g, '').slice(0, 60) } }
+              : kind.value === 'generated' ? { kind: 'generated', spec: { shot: String(e.visual_idea || e.speech || '').slice(0, 300), cast: true, camera: 'push-in', grade: 'none', ambience: 0.6 } }
               : { kind: 'layout', spec: {} });
         rerender();
       });
       body.append(field('Graphics', kind));
     }
 
-    if (visualKind === 'stock') {
+    if (visualKind === 'generated') body.append(...generatedFields(e.visual.spec ?? {}, (spec) => set(i, 'visual', { kind: 'generated', spec }), { ro, still: project.generatedStills?.[i], still2: project.generatedSplitStills?.[i], rerender }));
+    else if (visualKind === 'stock') {
       const spec = e.visual.spec ?? {};
       const query = el('input', { class: 'vs-input', disabled: ro, value: spec.query ?? '', placeholder: 'e.g. server room blue lights' });
       const another = el('button', { class: 'vs-btn', disabled: ro, title: 'Use the next search result instead (save, then rebuild the animatic)' }, 'Another clip');
@@ -236,12 +241,12 @@ export function renderStoryboard(project, { onSave, assets }) {
         body.append(el('div', { class: 'vs-cols' }, el('div', {}, field('Left title', lt), field('Left points', l)), el('div', {}, field('Right title', rt), field('Right points', r))));
       }
     }
-    if (!['diagram', 'three', 'blender'].includes(visualKind) && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
+    if (!['diagram', 'three', 'blender', 'generated'].includes(visualKind) && !['steps', 'stat', 'compare', 'statement'].includes(e.layout)) {
       const bullets = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: (e.bullets ?? []).join('\n') });
       bullets.addEventListener('input', () => set(i, 'bullets', lines(bullets.value)));
       body.append(field(bookend ? (s.type === 'outro' ? 'Button text / subline (one per line)' : 'Subtitle') : 'Bullets (one per line)', bullets, bookend ? null : 'up to 3, a few words each'));
     }
-    if (!bookend && !e.media) {
+    if (!bookend && !e.media && visualKind !== 'generated') {
       const img = el('textarea', { class: 'vs-input', rows: 2, disabled: ro, value: e.image_prompt ?? '' });
       img.addEventListener('input', () => set(i, 'image_prompt', img.value));
       body.append(field('Own background (optional)', img, 'every scene shares the video\'s world backdrop; regenerate one in the asset bin below to give this scene its own'));

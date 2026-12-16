@@ -1,4 +1,4 @@
-import { AGENTS, MODEL_BADGE_CLASS } from './agents.js';
+import { AGENTS, badgeClassFor, applyAgentModels, displayModel, labelPickerOptions } from './agents.js';
 import { SocketClient } from './socketClient.js';
 import { Chat } from './chat.js';
 import { CodeView } from './codeView.js';
@@ -248,15 +248,21 @@ function buildSidebar() {
     li.className = 'agent-item' + (agent.id === selectedAgent.id ? ' active' : '');
     li.dataset.id = agent.id;
 
-    const badgeClass = MODEL_BADGE_CLASS[agent.model] || 'badge-general';
+    const badgeClass = badgeClassFor(agent);
+    // Image/Video badges follow the model picked in their selector.
+    const shown = displayModel(agent, { ImageAgent: imageModel, VideoAgent: videoModel }[agent.id]);
 
     li.innerHTML = `
       <span class="agent-icon">${agent.icon}</span>
       <span class="agent-info">
         <span class="agent-name">${agent.label}</span>
-        <span class="agent-model badge ${badgeClass}">${agent.model}</span>
+        <span class="agent-model badge ${badgeClass}"></span>
       </span>
     `;
+    // Model names come from the server — set as text, never as HTML.
+    const badge = li.querySelector('.agent-model');
+    badge.textContent = shown.model;
+    if (shown.title) badge.title = shown.title;
 
     li.addEventListener('click', () => selectAgent(agent));
     agentList.appendChild(li);
@@ -292,6 +298,7 @@ function selectAgent(agent) {
   if (imageModelSelect) imageModelSelect.value = imageModel;
   if (imageAspectSelect) imageAspectSelect.value = imageAspect;
   if (imageUpscale4kToggle) imageUpscale4kToggle.checked = upscale4k;
+  buildSidebar(); // the resets above can change the Image/Video model badges
   // Aspect/4K apply to every image model (Auto included), not just Flux.2 —
   // no per-model hide/show needed, imageModelRow's own hidden flag above
   // already covers non-ImageAgent agents.
@@ -336,10 +343,12 @@ if (videoModelSelect) videoModelSelect.addEventListener('change', () => {
   videoModel = videoModelSelect.value;
   updateVideoModeOptions();
   renderAttachedFileBadges();
+  buildSidebar();
 });
 
 if (imageModelSelect) imageModelSelect.addEventListener('change', () => {
   imageModel = imageModelSelect.value;
+  buildSidebar();
 });
 
 if (imageAspectSelect) imageAspectSelect.addEventListener('change', () => {
@@ -1193,6 +1202,22 @@ function boot() {
   activeLabel.textContent = selectedAgent.label;
   exampleBanner.hidden = true;
   initConnection();
+  refreshAgentModels();
+  // Models change under us (ComfyUI jobs swap chat to a small fallback model),
+  // so keep the badges current while the app is open.
+  setInterval(refreshAgentModels, 60_000);
+  window.addEventListener('focus', refreshAgentModels);
+}
+
+async function refreshAgentModels() {
+  try {
+    const { agents } = await fetchJson('/api/agents/models');
+    labelPickerOptions(imageModelSelect, agents?.ImageAgent?.options);
+    labelPickerOptions(videoModelSelect, agents?.VideoAgent?.options);
+    if (applyAgentModels(AGENTS, agents)) buildSidebar();
+  } catch (err) {
+    console.warn('[agents] model lookup failed:', err.message);
+  }
 }
 
 // ------------------------------------------------------------------ Init

@@ -11,6 +11,11 @@
 
 import { monitorProgress } from '../comfyProgress.js';
 
+// Model files loaded by the two graphs below — also read by
+// services/mediaModels.js, so the UI names whatever is configured here.
+export const ACE_STEP_UNET = 'acestep_v1.5_xl_turbo_bf16.safetensors';
+export const STABLE_AUDIO_CKPT = 'stable_audio_3_medium.safetensors';
+
 /**
  * Build an ACE-Step 1.5 turbo API workflow.
  * @param {string} tags    Style/genre description (e.g. "ambient, calm piano, 80 BPM").
@@ -22,7 +27,7 @@ function buildAceStepWorkflow(tags, lyrics, { seconds = 30, bpm = 120, seed, key
 
   return {
     // ── Model loading ───────────────────────────────────────────
-    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'acestep_v1.5_xl_turbo_bf16.safetensors', weight_dtype: 'default' } },
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: ACE_STEP_UNET, weight_dtype: 'default' } },
     '2': { class_type: 'DualCLIPLoader', inputs: { clip_name1: 'qwen_0.6b_ace15.safetensors', clip_name2: 'qwen_4b_ace15.safetensors', type: 'ace', device: 'default' } },
     '3': { class_type: 'VAELoader', inputs: { vae_name: 'ace_1.5_vae.safetensors' } },
     '4': { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['1', 0], shift: 3 } },
@@ -71,7 +76,7 @@ function buildAceStepWorkflow(tags, lyrics, { seconds = 30, bpm = 120, seed, key
 function buildStableAudio3Workflow(prompt, { seconds = 5, seed } = {}) {
   const noiseSeed = seed ?? Math.floor(Math.random() * 2 ** 32);
   return {
-    '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'stable_audio_3_medium.safetensors' } },
+    '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: STABLE_AUDIO_CKPT } },
     '2': { class_type: 'CLIPLoader', inputs: { clip_name: 't5gemma_b_b_ul2.safetensors', type: 'stable_audio', device: 'default' } },
     '3': { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['2', 0] } },
     '4': { class_type: 'CLIPTextEncode', inputs: { text: '', clip: ['2', 0] } },

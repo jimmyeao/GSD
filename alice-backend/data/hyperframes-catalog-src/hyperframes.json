@@ -19,6 +19,71 @@
       "name": "typed-prompt",
       "type": "hyperframes:component",
       "target": "compositions/components/typed-prompt.html"
+    },
+    {
+      "name": "mk-emphasis-type",
+      "type": "hyperframes:component",
+      "target": "compositions/components/mk-emphasis-type.html"
+    },
+    {
+      "name": "mk-specs-list",
+      "type": "hyperframes:block",
+      "target": "compositions/mk-specs-list.html"
+    },
+    {
+      "name": "logo-brand-close",
+      "type": "hyperframes:component",
+      "target": "compositions/components/logo-brand-close.html"
+    },
+    {
+      "name": "count-up",
+      "type": "hyperframes:component",
+      "target": "compositions/components/count-up.html"
+    },
+    {
+      "name": "headline-slam",
+      "type": "hyperframes:component",
+      "target": "compositions/components/headline-slam.html"
+    },
+    {
+      "name": "ui-focus-zoom",
+      "type": "hyperframes:component",
+      "target": "compositions/components/ui-focus-zoom.html"
+    },
+    {
+      "name": "whiteboard-ink",
+      "type": "hyperframes:component",
+      "target": "compositions/components/whiteboard-ink.html"
+    },
+    {
+      "name": "cursor-annotate",
+      "type": "hyperframes:component",
+      "target": "compositions/components/cursor-annotate.html"
+    },
+    {
+      "name": "before-after-wipe",
+      "type": "hyperframes:component",
+      "target": "compositions/components/before-after-wipe.html"
+    },
+    {
+      "name": "comparison-split",
+      "type": "hyperframes:component",
+      "target": "compositions/components/comparison-split.html"
+    },
+    {
+      "name": "mk-usage-arc",
+      "type": "hyperframes:component",
+      "target": "compositions/components/mk-usage-arc.html"
+    },
+    {
+      "name": "agent-cursor",
+      "type": "hyperframes:component",
+      "target": "compositions/components/agent-cursor.html"
+    },
+    {
+      "name": "cursor-zoom-follow",
+      "type": "hyperframes:component",
+      "target": "compositions/components/cursor-zoom-follow.html"
     }
   ]
 }

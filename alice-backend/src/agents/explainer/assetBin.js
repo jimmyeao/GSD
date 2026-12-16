@@ -28,7 +28,7 @@ export class AssetBinError extends Error {}
 /** The content key each of scene i's generated media is filed under (null = the scene has none of that kind). */
 export function binKeys(plan, i, voice) {
   const s = plan.scenes[i];
-  const chosen = voice || pickVoice(plan.presenter);
+  const chosen = voice || pickVoice(plan.presenter ?? plan.cast);
   return {
     background: s.type === 'narrated' && s.image_prompt && !s.media ? assetKey('bg', `${s.image_prompt}${BACKGROUND_SUFFIX}`) : null,
     presenter: s.type === 'presenter' && s.speech && plan.presenter ? assetKey('presenter', s.speech, plan.presenter.description) : null,

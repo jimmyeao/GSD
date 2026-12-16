@@ -42,7 +42,7 @@ function card(p, { onOpen, onChanged }) {
 
 function newForm(onCreated) {
   const brief = el('textarea', { class: 'vs-input', rows: 4, placeholder: 'What is the video about? Product, audience, key points, links…' });
-  const format = el('select', { class: 'vs-input' }, el('option', { value: 'explainer' }, 'Explainer'), el('option', { value: 'promo' }, 'Promo'));
+  const format = el('select', { class: 'vs-input' }, el('option', { value: 'explainer' }, 'Explainer'), el('option', { value: 'promo' }, 'Promo'), el('option', { value: 'film' }, 'Film (generated footage)'));
   const seconds = el('input', { class: 'vs-input vs-narrow', type: 'number', min: 15, max: 120, value: 45 });
   const presenter = el('input', { type: 'checkbox', checked: true });
   const creative = el('input', { type: 'checkbox' });

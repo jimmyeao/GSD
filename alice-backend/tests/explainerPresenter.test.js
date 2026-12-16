@@ -6,7 +6,7 @@ import { presenterFrame, presenterGender, revisePlan } from '../src/agents/expla
 import { applyPlanEdit } from '../src/agents/explainer/planEdit.js';
 import { buildIndexHtml } from '../src/agents/explainer/timeline.js';
 import { buildS2VWorkflow, s2vFrames, S2V_FILES } from '../src/agents/lipSyncClient.js';
-import { lipSyncClip, LEAD, TAIL } from '../src/agents/explainer/lipSync.js';
+import { lipSyncClip, refinishClip, parseSpeechEnd, clipFilter, LEAD, TAIL, HOLD } from '../src/agents/explainer/lipSync.js';
 import { EXPLAINERS_DIR } from '../src/agents/explainer/pipeline.js';
 import { readProject, generatePortraitOptions, pickPortrait } from '../src/agents/explainer/projectOps.js';
 import { pickedPortrait, presenterMinutes } from '../src/agents/explainer/session.js';
@@ -110,7 +110,7 @@ describe('lip-synced presenter clips (Wan2.2 S2V)', () => {
     let sent;
     const rel = await lipSyncClip(DIR, 'assets/presenter-abc.mp4', {
       portraitFile: 'assets/portrait-x.png', ttsFile: 'assets/tts-x.wav', description: 'a man', seed: 9, endpoint: 'http://comfy',
-      exec, probe: async () => 3.5, generate: async (ep, o) => { sent = o; return { filename: 'f.mp4' }; }, fetchOutput: async () => Buffer.from('RAW'),
+      exec, probe: async () => 3.5, speechEnd: async () => 2.9, generate: async (ep, o) => { sent = o; return { filename: 'f.mp4' }; }, fetchOutput: async () => Buffer.from('RAW'),
     });
     assert.equal(rel, 'assets/presenter-abc.mp4');
     assert.ok(calls[0].includes(join(DIR, 'assets', 'tts-x.wav')));
@@ -119,12 +119,47 @@ describe('lip-synced presenter clips (Wan2.2 S2V)', () => {
     assert.equal(sent.seed, 9);
     assert.match(sent.audio.dataUrl, /^data:audio\/wav;base64,/);
     assert.match(sent.prompt, /^a man speaks directly to the camera/);
-    assert.ok(calls[1].some(a => /tpad=start=1:start_mode=clone,fps=25$/.test(a)));
+    assert.ok(calls[1].some(a => a.startsWith('trim=start_frame=1,setpts=PTS-STARTPTS,tpad=start=1:start_mode=clone,fps=25,')));
+    // Frames after the last word (+HOLD) are held, to the clip's full length.
+    assert.ok(calls[1].some(a => a.endsWith(`trim=end=${(2.9 + HOLD).toFixed(3)},tpad=stop_mode=clone:stop_duration=${(3.5 - 2.9 - HOLD).toFixed(3)}`)));
+    assert.match(sent.prompt, /falls silent, mouth closed/);
     assert.equal(readFileSync(join(DIR, rel), 'utf8'), 'OUT');
     // Cached: a second call does no work.
     calls.length = 0;
     await lipSyncClip(DIR, rel, { exec, generate: () => assert.fail('regenerated') });
     assert.equal(calls.length, 0);
+  });
+});
+
+describe('lip-sync tail hold', () => {
+  it('finds where speech ends from silencedetect output', () => {
+    const log = 'silence_start: 0\nsilence_end: 0.34 | x\nsilence_start: 1.5\nsilence_end: 2.2 | x\nsilence_start: 5.18\nsilence_end: 6.13 | x';
+    assert.equal(parseSpeechEnd(log, 6.13), 5.18);
+    assert.equal(parseSpeechEnd('silence_start: 0\nsilence_end: 0.3\nsilence_start: 4.2', 6), 4.2); // open at EOF
+    assert.equal(parseSpeechEnd('silence_start: 0\nsilence_end: 0.3\nsilence_start: 2\nsilence_end: 2.4', 6), null); // speech to the end
+    assert.equal(parseSpeechEnd('', 6), null);
+  });
+
+  it('leaves the filter alone when there is no tail to hold', () => {
+    assert.equal(clipFilter(null, 5), 'trim=start_frame=1,setpts=PTS-STARTPTS,tpad=start=1:start_mode=clone,fps=25');
+    assert.equal(clipFilter(5, 5.02), clipFilter(null, 5));
+  });
+
+  it('re-finishes a clip from its kept raw output, without regenerating', async () => {
+    const DIR = join(EXPLAINERS_DIR, 'conv-990000303');
+    rmSync(DIR, { recursive: true, force: true });
+    const work = join(DIR, '.work', 'presenter-q');
+    mkdirSync(work, { recursive: true });
+    mkdirSync(join(DIR, 'assets'), { recursive: true });
+    assert.equal(await refinishClip(DIR, 'assets/presenter-q.mp4', { exec: assert.fail }), false);
+    writeFileSync(join(work, 'raw.mp4'), 'RAW');
+    writeFileSync(join(work, 'line.wav'), 'WAV');
+    const calls = [];
+    const ok = await refinishClip(DIR, 'assets/presenter-q.mp4', { exec: async (b, a) => calls.push(a), probe: async () => 6, speechEnd: async () => 5 });
+    assert.equal(ok, true);
+    assert.equal(calls[0].at(-1), join(DIR, 'assets', 'presenter-q.mp4'));
+    assert.ok(calls[0].some(a => a.includes('tpad=stop_mode=clone:stop_duration=0.700')));
+    rmSync(DIR, { recursive: true, force: true });
   });
 });
 

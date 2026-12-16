@@ -8,6 +8,8 @@
  * or are PlanEditError / AssetBinError / RegenerateError (bad input → 400).
  */
 
+import { stillFile } from './genMedia.js';
+import { shotHalves } from './visuals/generated.js';
 import { existsSync, statSync, cpSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { load, save, isBusy, checkConv, withProjectLock, showStoryboard, hasStudioEdits, compositionMtime, pickedPortrait } from './session.js';
@@ -51,6 +53,13 @@ export function readProject(convId) {
     presenter: presenterView(state, dir),
     visualKinds: availableVisualKinds(),
     stockCredits: plan ? plan.scenes.map(s => (visualOf(s).kind === 'stock' ? stockCredit(dir, visualOf(s).spec) : null)) : [],
+    // [left/only half, right half (split screens)] per scene — the file if it exists yet.
+    ...Object.fromEntries(['generatedStills', 'generatedSplitStills'].map((key, k) => [key, plan ? plan.scenes.map(s => {
+      if (visualOf(s).kind !== 'generated') return null;
+      const half = shotHalves(visualOf(s).spec)[k];
+      const f = half && stillFile(half, plan, state.portraitFile, state.seed);
+      return f && has(f) ? f : null;
+    }) : []])),
     updatedAt: statSync(join(dir, 'state.json')).mtimeMs,
   };
 }

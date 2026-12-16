@@ -29,7 +29,7 @@ import { adaptsCatalog } from './director.js';
 import { focusPhase } from './focus.js';
 import { captureSite, harvestCapture } from './capture.js';
 import { layoutTimeline, buildIndexHtml, alignScriptWords, safeArea } from './timeline.js';
-import { buildSceneHtml, runVisualPhase, migratePlan, visualScripts } from './visuals/index.js';
+import { buildSceneHtml, runVisualPhase, migratePlan, visualScripts, phaseKinds } from './visuals/index.js';
 import { writeScenes } from './sceneWriter.js';
 import { critiqueVideo, critiqueActions, critiqueMode } from './critique.js';
 import { researchBrief, describeImages, extractUrls } from './research.js';
@@ -103,7 +103,7 @@ export function validateImages(images) {
 export function validateExplainerOptions(raw = {}) {
   const { brief, format = 'explainer', presenter = true, maxPresenterScenes = 2, targetSeconds = 45, creative = false, voice } = raw;
   if (!brief || typeof brief !== 'string' || brief.trim().length < 10) return { error: 'brief (string, at least 10 characters) is required' };
-  if (!['explainer', 'promo'].includes(format)) return { error: 'format must be "explainer" or "promo"' };
+  if (!['explainer', 'promo', 'film'].includes(format)) return { error: 'format must be "explainer", "promo" or "film"' };
   const maxP = Number(maxPresenterScenes);
   if (!Number.isInteger(maxP) || maxP < 0 || maxP > 3) return { error: 'maxPresenterScenes must be an integer 0-3' };
   const target = Number(targetSeconds);
@@ -264,7 +264,7 @@ export async function critiqueCreativeScenes(dir, plan, assets, slots, scenes, {
  * screenshots/logo, placeholders for presenter clips + AI backgrounds. No GPU.
  * @returns {Promise<{file, slots, assets, voice, engine}>}
  */
-export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick = () => null } = {}, onProgress = () => {}) {
+export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick = () => null, seed, queue = videoQueue, userId, convId } = {}, onProgress = () => {}) {
   preparePlan(plan);
   const { assets, voice: chosen, engine } = await voicePhase(dir, plan, { voice, images: ctx.images, onProgress, pick });
   await focusPhase(dir, plan, assets, { onProgress });
@@ -280,10 +280,34 @@ export async function makeAnimatic(dir, plan, ctx, { voice, portraitFile, pick =
   // CPU-made visuals appear in the animatic; GPU ones render as placeholders.
   const durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
   for (const w of await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images, durations })) onProgress(`⚠ ${w}`);
+  // Generated footage: its stills are made now (one short GPU window — the LLM
+  // pauses for it), so the look is approved before the long render.
+  if (phaseKinds(plan, 'gpu').includes('generated')) {
+    const stills = await queue.run({ label: `${plan.title} (storyboard stills)`, userId, convId, onProgress }, (gpu) =>
+      storyboardStills(dir, plan, assets, { gpu, images: ctx.images, durations, portraitFile, seed, onProgress }));
+    portraitFile = stills.portraitFile ?? portraitFile;
+  }
   const slots = writeComposition(dir, plan, assets, { portraitFile, logoFile: logoOf(ctx), worldFile: world && existsSync(join(dir, world)) ? world : null, onWarning: (w) => onProgress(`⚠ ${w}`) });
   onProgress('Rendering storyboard animatic…');
   const file = await renderProject(dir, join(dir, 'animatic.mp4'), { quality: 'draft', fps: 24 });
-  return { file, slots, assets, voice: chosen, engine };
+  return { file, slots, assets, voice: chosen, engine, portraitFile };
+}
+
+/** The storyboard's GPU window: only the generated-footage stills (and the cast portrait they need). */
+async function storyboardStills(dir, plan, assets, { gpu, images, durations, portraitFile, seed, onProgress }) {
+  const only = { ...plan, scenes: plan.scenes.map(s => (s.visual?.kind === 'generated' ? s : { ...s, visual: { kind: 'layout', spec: {} } })) };
+  const warnings = await gpu.comfy(async (ensureLocal) => {
+    let ready = null;
+    const ensureGpu = () => (ready ??= (async () => {
+      onProgress('Pausing the LLM while the shots\' stills are made…');
+      await ensureLocal();
+    })());
+    return runVisualPhase('gpu', dir, only, assets, { onProgress, images, durations, ensureGpu, stage: 'storyboard', portraitFile, seed });
+  });
+  for (const w of warnings) onProgress(`⚠ ${w}`);
+  // A still that failed demoted its scene in the copy — carry that over.
+  only.scenes.forEach((s, i) => { if (s.visual?.rejected) plan.scenes[i].visual = s.visual; });
+  return { portraitFile: assets.find(a => a.visual?.portraitFile)?.visual.portraitFile ?? null };
 }
 
 /**
@@ -322,11 +346,11 @@ async function renderVideo(dir, plan, ctx, { voice, seed, creative = false, gpu,
     durations = layoutTimeline(plan.scenes, assets).map(s => s.duration);
     let ready = null;
     const ensureGpu = () => (ready ??= (async () => {
-      onProgress('Pausing the LLM while 3D clips/models render on the GPU…');
+      onProgress('Pausing the LLM while footage / 3D clips render on the GPU…');
       await ensureLocal();
       await freeComfyModels(config.models.comfyui.endpoint); // their memory goes to Blender / Hunyuan3D
     })());
-    m.warnings.push(...await runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images, durations, ensureGpu }));
+    m.warnings.push(...await runVisualPhase('gpu', dir, plan, assets, { onProgress, images: ctx.images, durations, ensureGpu, stage: 'render', portraitFile: m.portraitFile ?? portraitFile, seed }));
     return m;
   });
   media.warnings.push(...await runVisualPhase('cpu', dir, plan, assets, { onProgress, images: ctx.images, durations }));

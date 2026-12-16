@@ -21,10 +21,11 @@
  * Only queued jobs can be cancelled; a running render finishes.
  */
 
-import { ensureComfyRunning, freeComfyMemory } from '../comfyManager.js';
+import { ensureComfyRunning, freeComfyMemory, touchComfyLease } from '../comfyManager.js';
 
 const MAX_ACTIVE = Math.max(1, Number(process.env.VIDEO_QUEUE_MAX) || 2);
 const HOLD_MS = 5 * 60_000;
+const HEARTBEAT_MS = 60_000; // refresh the window's ComfyUI lease (comfyManager's watchdog calls 10 min stale)
 
 export class QueueCancelled extends Error {
   constructor() { super('cancelled — removed from the render queue'); this.code = 'CANCELLED'; }
@@ -34,8 +35,9 @@ export class QueueCancelled extends Error {
  * @param {object} [o]
  * @param {() => Promise<void>} [o.ensure]  start ComfyUI (pauses the LLM)
  * @param {() => Promise<void>} [o.free]    release ComfyUI (one call per ensure)
+ * @param {() => void} [o.touch]            keep an open window's lease fresh
  */
-export function createVideoQueue({ ensure = ensureComfyRunning, free = freeComfyMemory, maxActive = MAX_ACTIVE, holdMs = HOLD_MS, now = Date.now } = {}) {
+export function createVideoQueue({ ensure = ensureComfyRunning, free = freeComfyMemory, touch = touchComfyLease, heartbeatMs = HEARTBEAT_MS, maxActive = MAX_ACTIVE, holdMs = HOLD_MS, now = Date.now } = {}) {
   const jobs = [];        // unfinished jobs, submit order
   const ready = [];       // { job, fn, resolve, reject, at } waiting for a ComfyUI window
   const exclusive = [];   // { job, fn, resolve, reject }
@@ -82,6 +84,8 @@ export function createVideoQueue({ ensure = ensureComfyRunning, free = freeComfy
     stats.windows += 1;
     let leases = 0;   // ensure() calls to match with free() when the window closes
     let started = false;
+    const beat = setInterval(() => { if (leases) touch(); }, heartbeatMs);
+    beat.unref?.();
     try {
       while (ready.length) {
         const r = ready.shift();
@@ -98,6 +102,7 @@ export function createVideoQueue({ ensure = ensureComfyRunning, free = freeComfy
         if (r.job.state === 'gpu') r.job.state = 'finish';
       }
     } finally {
+      clearInterval(beat);
       for (let k = 0; k < leases; k++) await Promise.resolve(free()).catch(() => {});
       busy = false;
       pump();

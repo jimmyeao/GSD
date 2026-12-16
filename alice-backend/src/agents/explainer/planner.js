@@ -7,6 +7,7 @@
  * or rambling local-model answer can't break the downstream pipeline.
  */
 
+import { FILM, filmPromptRules, filmFields, applyFilmFormat, BEATS } from './film.js';
 import { complete } from '../llmClient.js';
 import { LAYOUTS } from './layouts.js';
 import { cleanLexicon } from './pronounce.js';
@@ -48,7 +49,8 @@ export function buildPlannerPrompt({ brief, format, presenter, maxPresenterScene
   // Industry palettes / font pairings matched to the brief (themes.js); omitted when there's no theme data.
   const themes = shortlist(`${brief}\n${answers ?? ''}`);
   const offerTheme = themes.palettes.length + themes.fonts.length > 0;
-  const system = `You plan short ${format === 'promo' ? 'product promo' : 'explainer'} videos. Output ONLY a JSON object, no prose, no code fences.
+  const film = format === FILM;
+  const system = `You plan short ${film ? 'cinematic documentary-style films' : format === 'promo' ? 'product promo' : 'explainer'} videos. Output ONLY a JSON object, no prose, no code fences.
 
 Schema:
 {
@@ -100,6 +102,7 @@ ${themes.fonts.map(f => `  - "${f.id}": ${f.display} + ${f.body} — ${f.mood}`)
 - visual — "${DEFAULT_VISUAL}" uses the layout above; for a scene that is better shown another way, pick one of:
 ${visualHints}
   Most scenes stay "${DEFAULT_VISUAL}", but give 1-2 scenes of a video with 5+ scenes a different visual when one clearly fits what the scene says: a process, flow or cycle → "diagram"${visualKindIds.includes('three') ? '; layers of a system or "what\'s inside" → "three" exploded-view; 3-5 parallel benefits/features → "three" orbit-reveal; a brand moment when a logo is attached → "three" logo-extrude or particles-to-logo; a physical product shown in an attached photo → "three" product-turntable' : ''}${visualKindIds.includes('blender') ? '; one cinematic hero moment (the product reveal, the logo, or the key line of a launch) → "blender" product-hero, logo-3d or text-3d, and the parts of a system as a little 3D world → "blender" isometric-scene — at most one "blender" scene per video' : ''}${visualKindIds.includes('stock') ? '; real-world context the product lives in (the people, places or work it is for) → "stock" footage with a 2-5 word shot "query"' : ''}. Never on scenes showing media; never more than 2 per video.` : ''}
+${film ? filmPromptRules({ shots: shots.length }) : ''}
 ${ANTI_SECOND_GUESS}`;
   return [
     { role: 'system', content: system },
@@ -110,7 +113,7 @@ ${ANTI_SECOND_GUESS}`;
 // ── Clarifying questions ────────────────────────────────────────────────
 
 export function buildQuestionsPrompt(ctx) {
-  const system = `You are a video producer taking a brief for a short ${ctx.format === 'promo' ? 'product promo' : 'explainer'} video (~${ctx.targetSeconds}s). Before writing the storyboard, ask the client the few questions whose answers would most change the video — only where the brief and source material don't already answer them. Typical gaps: target audience, the single key message, which features to focus on, tone, the call to action (and its URL/offer), and whether they want an on-camera presenter (and what they should look like).
+  const system = `You are a video producer taking a brief for a short ${ctx.format === FILM ? 'cinematic documentary-style film' : ctx.format === 'promo' ? 'product promo' : 'explainer'} video (~${ctx.targetSeconds}s). Before writing the storyboard, ask the client the few questions whose answers would most change the video — only where the brief and source material don't already answer them. Typical gaps: target audience, the single key message, which features to focus on, tone, the call to action (and its URL/offer), and whether they want an on-camera presenter (and what they should look like).
 
 Output ONLY JSON: {"summary": string, "questions": [string]}
 - "summary": 1-2 sentences restating what the product is, in your own words, so the client can correct you.
@@ -240,7 +243,7 @@ export function clampWords(s, max) {
  * @param {object} raw
  * @param {{presenter: boolean, maxPresenterScenes: number}} opts
  */
-export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', sourceText = '', answers = '', images = [], visualKinds = availableVisualKinds() }) {
+export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', sourceText = '', answers = '', images = [], visualKinds = availableVisualKinds(), format }) {
   const facts = [brief, sourceText, answers].join('\n');
   const mediaIds = new Set(images.filter(i => i.kind !== 'logo').map(i => i.id));
   const usedMedia = new Set();
@@ -303,6 +306,7 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
       visual_idea: str(s.visual_idea, 240),
       sfx: str(s.sfx, 80),
       visual: normalizeVisual(s.visual, s, { available: visualKinds }),
+      ...(format === FILM && BEATS.includes(s.beat) && { beat: s.beat }),
     });
   }
 
@@ -344,6 +348,7 @@ export function normalizePlan(raw, { presenter, maxPresenterScenes, brief = '', 
   // A frame the plan already has (e.g. the current storyboard echoed back by a revision) is kept.
   const frame = ['box', 'circle'].includes(raw.presenter?.frame) && !CIRCLE.test(presenterDesc) ? { frame: raw.presenter.frame } : {};
   if (presenterCount > 0) plan.presenter = presenterFrame({ description: presenterDesc, gender: presenterGender, ...frame, ...(always && { mode: 'always' }) });
+  if (format === FILM) applyFilmFormat(filmFields(raw, plan));
   return plan;
 }
 

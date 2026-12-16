@@ -60,7 +60,7 @@ async function newPresenterClip(dir, plan, ctx, i, { gpu, onProgress, voice, por
 }
 
 async function newVoiceTake(dir, plan, i, { voice, onProgress, speak = voxcpmSpeak, available = voxcpmAvailable, unload = voxcpmUnload, warm = voxcpmWarm }) {
-  const chosen = voice || pickVoice(plan.presenter);
+  const chosen = voice || pickVoice(plan.presenter ?? plan.cast);
   if (!(await available(chosen))) fail('New voice takes need the VoxCPM2 voice service (voxcpm-tts on this box), which isn\'t reachable right now (Kokoro reads a line the same way every time — reword it instead).');
   const spoken = applyPronunciations(plan.scenes[i].speech, lexiconFor(loadLexicon(plan.pronunciations), 'tts'));
   onProgress(`New voice take for scene ${i + 1} (VoxCPM2 · ${chosen})…`);

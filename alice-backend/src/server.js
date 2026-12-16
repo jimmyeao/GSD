@@ -15,6 +15,7 @@ import { runExplainerTurn } from './services/explainerRunner.js';
 import { saveAsset, assetUrl } from './services/assetStore.js';
 import { setIo, userRoom } from './services/userEvents.js';
 import videoRoutes from './routes/video.js';
+import agentModelsRoutes from './routes/agentModels.js';
 import { startStudioProxy } from './agents/explainer/studio.js';
 import { ensureComfyRunning, freeComfyMemory } from './comfyManager.js';
 import { routeByKeyword, routeWithLLM } from './router.js';
@@ -112,6 +113,7 @@ app.use('/sandbox', sandboxRoutes);
 app.use('/preview', previewRoutes);
 app.use('/mail', mailRoutes);
 app.use('/video', videoRoutes);
+app.use('/agents', agentModelsRoutes);
 
 // ── Text-to-speech via Piper ──────────────────────────────────────
 app.post('/tts', express.json(), async (req, res) => {

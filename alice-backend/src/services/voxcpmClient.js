@@ -81,13 +81,25 @@ export async function voxcpmLoaded() {
  * /tts request, so a short warm-up line triggers it). Throws if the
  * service is down or the load doesn't finish in time.
  */
-export async function voxcpmWarm(voice, { onProgress = () => {}, timeoutMs = VOXCPM_LOAD_TIMEOUT_MS, speak = voxcpmSpeak, loaded = voxcpmLoaded } = {}) {
+export async function voxcpmWarm(voice, { onProgress = () => {}, timeoutMs = VOXCPM_LOAD_TIMEOUT_MS, speak = voxcpmSpeak, loaded = voxcpmLoaded, pollMs = 10_000 } = {}) {
   const state = await loaded();
   if (state === true) return;
   if (state === null) throw new Error('the VoxCPM2 service is not reachable');
   onProgress('Loading the VoxCPM2 voice model (can take a few minutes when memory is busy)…');
   const t0 = Date.now();
-  await speak('Ready.', voice, { timeoutMs });
+  try {
+    await speak('Ready.', voice, { timeoutMs });
+  } catch (err) {
+    // Node's fetch drops a request after 5 min without response headers
+    // ("fetch failed"), however long our own timeout is — while the server
+    // keeps loading. So wait on /health until it reports the model loaded.
+    for (;;) {
+      const now = await loaded();
+      if (now === true) break;
+      if (now === null || Date.now() - t0 > timeoutMs) throw err;
+      await new Promise(r => setTimeout(r, pollMs));
+    }
+  }
   const s = Math.round((Date.now() - t0) / 1000);
   onProgress(`VoxCPM2 voice model ready (${s} s)`);
 }

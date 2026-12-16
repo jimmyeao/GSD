@@ -105,8 +105,10 @@ function interaction(id, keys, { W, Hv, duration, accent, callout = 'spotlight' 
 export function showcase(id, s, ctx) {
   const st = ctx.style;
   const times = revealTimes(s.bullets, ctx.words, { firstAt: 1.1, gap: st.motion.stagger, latest: ctx.duration - 0.8 });
-  const shotW = Math.round(ctx.canvas.width * 0.6);
-  const mk = marker(st, id, 0.3);
+  // Quiet (cinema) style: the screen alone, centred and large — a product hero shot, no text beside it.
+  const quiet = !!st.quiet;
+  const shotW = quiet ? Math.round(Math.min(ctx.canvas.width * 0.86, (ctx.canvas.height - 40) * 1.6)) : Math.round(ctx.canvas.width * 0.6);
+  const mk = quiet ? { html: '', css: '', tween: '' } : marker(st, id, 0.3);
   const light = st.mode === 'light';
   const video = ctx.mediaVideo;
   const size = ctx.mediaSize;
@@ -139,7 +141,7 @@ export function showcase(id, s, ctx) {
   #${id}-list { margin-top: 36px; display: flex; flex-direction: column; gap: 18px; }
   .${id}-item { display: flex; align-items: center; font-size: 36px; font-weight: 500; }
   ${bulletCss(st, `${id}-dot`, 16)}
-  #${id}-shot { position: absolute; right: 0; top: 0; bottom: 0; width: ${shotW}px; display: flex; align-items: center; }
+  #${id}-shot { position: absolute; ${quiet ? `left: ${Math.round((ctx.canvas.width - shotW) / 2)}px` : 'right: 0'}; top: 0; bottom: 0; width: ${shotW}px; display: flex; align-items: center; }
   #${id}-win { position: relative; width: ${shotW}px; border-radius: ${Math.min(18, st.card.radius || 0)}px; overflow: hidden;
     background: ${light ? '#ffffff' : '#1b1f27'}; box-shadow: ${st.panel.shadow}; border: ${light ? '1px solid rgba(0,0,0,0.15)' : '2px solid rgba(255,255,255,0.12)'}; }
   #${id}-chrome { height: 38px; display: flex; align-items: center; gap: 10px; padding-left: 18px; background: ${light ? '#ebe6dc' : '#2a2f3a'}; }
@@ -149,18 +151,23 @@ export function showcase(id, s, ctx) {
   #${id}-stage img, #${id}-stage video { display: block; width: 100%; height: auto; }
 ${video ? `
   #${id}-vid { position: absolute; left: 0; top: 0; }` : ''}${act.css}`;
-  const body = `<div id="${id}-txt">${mk.html}<h1 id="${id}-h">${esc(s.headline)}</h1>
-  <div id="${id}-list">${s.bullets.map((b, i) => `<div id="${id}-b${i}" class="${id}-item"><span class="${id}-dot"></span>${esc(b)}</div>`).join('')}</div></div>
-  <div id="${id}-shot"><div id="${id}-win"><div id="${id}-chrome"><span class="${id}-dotc" style="background:#ff5f57"></span><span class="${id}-dotc" style="background:#febc2e"></span><span class="${id}-dotc" style="background:#28c840"></span></div>
+  const text = quiet ? '' : `<div id="${id}-txt">${mk.html}<h1 id="${id}-h">${esc(s.headline)}</h1>
+  <div id="${id}-list">${s.bullets.map((b, i) => `<div id="${id}-b${i}" class="${id}-item"><span class="${id}-dot"></span>${esc(b)}</div>`).join('')}</div></div>`;
+  const chrome = quiet ? '' : `<div id="${id}-chrome"><span class="${id}-dotc" style="background:#ff5f57"></span><span class="${id}-dotc" style="background:#febc2e"></span><span class="${id}-dotc" style="background:#28c840"></span></div>`;
+  const body = `${text}
+  <div id="${id}-shot"><div id="${id}-win">${chrome}
   <div id="${id}-viewport" data-layout-allow-overflow><div id="${id}-stage">
   ${media}
   ${act.html}
   </div></div></div></div>`;
-  const script = `  tl.fromTo("#${id}-win", { y: 60, opacity: 0, rotationY: -8, transformPerspective: 1600 }, { y: 0, opacity: 1, rotationY: 0, duration: 0.9, ease: "${st.motion.ease}" }, 0.1);
+  const enter = quiet
+    ? `  tl.fromTo("#${id}-win", { opacity: 0, scale: 0.97 }, { opacity: 1, scale: 1, duration: 1.2, ease: "power2.out" }, 0.1);`
+    : `  tl.fromTo("#${id}-win", { y: 60, opacity: 0, rotationY: -8, transformPerspective: 1600 }, { y: 0, opacity: 1, rotationY: 0, duration: 0.9, ease: "${st.motion.ease}" }, 0.1);`;
+  const script = `${enter}
 ${camera}
 ${act.js}
-${mk.tween}
+${quiet ? '' : `${mk.tween}
 ${entrance(st, `#${id}-h`, 0.45, { distance: 30 })}
-${s.bullets.map((_, i) => entrance(st, `#${id}-b${i}`, times[i], { distance: 24, dur: st.motion.dur * 0.75 })).join('\n')}`;
+${s.bullets.map((_, i) => entrance(st, `#${id}-b${i}`, times[i], { distance: 24, dur: st.motion.dur * 0.75 })).join('\n')}`}`;
   return shell(id, ctx.canvas, css, body, script, st);
 }

@@ -119,6 +119,22 @@ export const STYLES = {
     panel: { radius: 10, border: 'hairline', shadow: '8px 10px 0 rgba(31,35,40,0.16)' },
     transition: { type: 'wipe', dur: 0.6 },
   },
+  cinema: {
+    label: 'Cinema', mode: 'dark',
+    description: 'cinematic advert / short film — full-frame footage, no ornaments, slow dissolves, quiet type, captions without boxes',
+    colors: { bg: '#050505', bg2: '#000000', text: '#f4f1ea', muted: 'rgba(244,241,234,0.7)' },
+    accentFallback: '#e8c27a',
+    font: { display: 'Montserrat', body: 'Inter', headWeight: 600, headCase: 'none', tracking: '0.02em', lineHeight: 1.1, scale: 0.9 },
+    motion: { entrance: 'blur', ease: 'power2.out', emph: 'power2.out', dur: 1.1, stagger: 0.9 },
+    marker: 'none', bullet: 'dot',
+    // quiet: no lower-thirds on footage, screenshots shown as a full hero shot with no text, the CTA as plain text.
+    quiet: true,
+    card: { bg: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', radius: 14, shadow: 'none' },
+    background: 'gradient', imageShade: 'dark',
+    caption: { bg: 'transparent', color: '#ffffff', radius: 0, weight: 500, transform: 'none', border: 'none', size: 38, shadow: '0 2px 14px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.8)' },
+    panel: { radius: 14, border: 'none', shadow: '0 40px 120px rgba(0,0,0,0.7)' },
+    transition: { type: 'crossfade', dur: 1.0 },
+  },
 };
 
 /**

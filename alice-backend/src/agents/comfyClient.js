@@ -19,10 +19,25 @@
  *      left out (Alice's own prompt optimizer already covers that).
  */
 
+/**
+ * Which diffusion-model file each image workflow looks for. Shared with
+ * services/mediaModels.js so the UI names exactly the file detection picks.
+ */
+export const IMAGE_MODEL_PATTERNS = { ernie: /ernie/i, flux2: /flux2.*dev/i, krea2: /krea2_turbo/i };
+
 /** Cached workflow config — detected once per process lifetime. */
 let _workflowConfig = null;
 let _flux2Config = null;
 let _krea2Config = null;
+
+/** Files the image workflows have actually detected so far this process (null = not yet). */
+export function detectedImageModels() {
+  return {
+    auto: _workflowConfig ? (_workflowConfig.unetName ?? _workflowConfig.checkpoint ?? null) : null,
+    flux2: _flux2Config?.unetName ?? null,
+    krea2: _krea2Config?.unetName ?? null,
+  };
+}
 
 /**
  * Query /object_info and determine the best available workflow.
@@ -41,7 +56,7 @@ async function detectWorkflowConfig(endpoint) {
     // ── ERNIE Image Turbo detection ──────────────────────────────────
     // Recognise by UNETLoader having an ernie-named model file.
     const unetModels = data?.UNETLoader?.input?.required?.unet_name?.[0] ?? [];
-    const ernieUnet  = unetModels.find(m => /ernie/i.test(m));
+    const ernieUnet  = unetModels.find(m => IMAGE_MODEL_PATTERNS.ernie.test(m));
 
     if (ernieUnet) {
       const clipModels = data?.CLIPLoader?.input?.required?.clip_name?.[0] ?? [];
@@ -90,7 +105,7 @@ async function detectFlux2Config(endpoint) {
   const clipModels  = data?.CLIPLoader?.input?.required?.clip_name?.[0] ?? [];
   const vaeModels   = data?.VAELoader?.input?.required?.vae_name?.[0]  ?? [];
 
-  const unetName = unetModels.find(m => /flux2.*dev/i.test(m));
+  const unetName = unetModels.find(m => IMAGE_MODEL_PATTERNS.flux2.test(m));
   const clipName = clipModels.find(m => /mistral.*flux2/i.test(m));
   const vaeName  = vaeModels.find(m => /full_encoder_small_decoder/i.test(m)) ?? vaeModels.find(m => /flux2/i.test(m));
 
@@ -119,7 +134,7 @@ async function detectKrea2Config(endpoint) {
   const clipModels  = data?.CLIPLoader?.input?.required?.clip_name?.[0] ?? [];
   const vaeModels   = data?.VAELoader?.input?.required?.vae_name?.[0]  ?? [];
 
-  const unetName = unetModels.find(m => /krea2_turbo/i.test(m));
+  const unetName = unetModels.find(m => IMAGE_MODEL_PATTERNS.krea2.test(m));
   const clipName = clipModels.find(m => /qwen3vl_4b/i.test(m));
   const vaeName  = vaeModels.find(m => /qwen_image_vae/i.test(m));
 
@@ -337,6 +352,49 @@ function buildKrea2Workflow(positivePrompt, unetName, clipName, vaeName, aspect 
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /**
+ * Flux.2 Dev reference edit — ComfyUI's "Image Edit (Flux.2 Dev)" blueprint:
+ * each reference image is VAE-encoded and chained onto the guided
+ * conditioning with ReferenceLatent, so the subject (e.g. the presenter's
+ * portrait) keeps its identity in a new scene. `refNames` are images already
+ * uploaded to ComfyUI's input folder.
+ */
+export function buildFlux2EditWorkflow(positivePrompt, refNames, { unetName, clipName, vaeName }, { width = 1344, height = 768, steps = 20, seed = Math.floor(Math.random() * 2 ** 32) } = {}) {
+  if (!refNames?.length) throw new Error('Flux.2 edit needs at least one reference image');
+  const nodes = {
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: unetName, weight_dtype: 'default' } },
+    '2': { class_type: 'CLIPLoader', inputs: { clip_name: clipName, type: 'flux2', device: 'default' } },
+    '3': { class_type: 'VAELoader', inputs: { vae_name: vaeName } },
+    '4': { class_type: 'CLIPTextEncode', inputs: { text: positivePrompt, clip: ['2', 0] } },
+    '5': { class_type: 'FluxGuidance', inputs: { conditioning: ['4', 0], guidance: 4 } },
+  };
+  let cond = ['5', 0];
+  refNames.forEach((name, k) => {
+    const id = 20 + k * 3;
+    nodes[String(id)] = { class_type: 'LoadImage', inputs: { image: name } };
+    nodes[String(id + 1)] = { class_type: 'VAEEncode', inputs: { pixels: [String(id), 0], vae: ['3', 0] } };
+    nodes[String(id + 2)] = { class_type: 'ReferenceLatent', inputs: { conditioning: cond, latent: [String(id + 1), 0] } };
+    cond = [String(id + 2), 0];
+  });
+  Object.assign(nodes, {
+    '6': { class_type: 'BasicGuider', inputs: { model: ['1', 0], conditioning: cond } },
+    '7': { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
+    '8': { class_type: 'Flux2Scheduler', inputs: { steps, width, height } },
+    '9': { class_type: 'RandomNoise', inputs: { noise_seed: seed } },
+    '10': { class_type: 'EmptyFlux2LatentImage', inputs: { width, height, batch_size: 1 } },
+    '11': { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['9', 0], guider: ['6', 0], sampler: ['7', 0], sigmas: ['8', 0], latent_image: ['10', 0] } },
+    '12': { class_type: 'VAEDecode', inputs: { samples: ['11', 0], vae: ['3', 0] } },
+    '13': { class_type: 'SaveImage', inputs: { filename_prefix: 'alice_flux2_edit', images: ['12', 0] } },
+  });
+  return nodes;
+}
+
+/** Run a Flux.2 reference edit. Returns { filename, subfolder, type } like generateImage. */
+export async function generateImageEdit(endpoint, positivePrompt, refNames, { timeoutMs = 600_000, ...opts } = {}) {
+  const cfg = await detectFlux2Config(endpoint);
+  return runImageWorkflow(endpoint, buildFlux2EditWorkflow(positivePrompt, refNames, cfg, opts), timeoutMs);
+}
+
+/**
  * Generate an image via ComfyUI.
  * Returns { filename, subfolder, type } for the caller to build a proxy URL.
  */
@@ -355,6 +413,10 @@ export async function generateImage(endpoint, positivePrompt, negativePrompt = '
       : buildSdWorkflow(positivePrompt, negativePrompt, config.checkpoint, imageAspect, upscale4k, customSize);
   }
 
+  return runImageWorkflow(endpoint, workflow, timeoutMs);
+}
+
+async function runImageWorkflow(endpoint, workflow, timeoutMs) {
   const clientId = `alice-${Date.now()}`;
 
   const queueRes = await fetch(`${endpoint}/prompt`, {

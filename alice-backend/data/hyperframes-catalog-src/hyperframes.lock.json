@@ -1,5 +1,16 @@
 {
+  "compositions/components/before-after-wipe.html": "c04e8bf1bfbcec71d0921a03a786cc09e660732428aa04bf79036a30b7755e09",
+  "compositions/components/comparison-split.html": "2637b4dd260eb9ef272fad2f3b3921fe8f282cb498b8de112ec6faa76d5ef3b8",
+  "compositions/components/count-up.html": "6b34b9873a243fedb060d23f4eb5cef1b61a5b169ec1ae064030b70b48beea66",
+  "compositions/components/cursor-annotate.html": "c0b3aab76981ab76ac9679c283e3dc48b6dd7ce567f68b5d40fe31baa80a5d74",
+  "compositions/components/cursor-zoom-follow.html": "827327986216100b6c20c0e136dfcafa177fa247eab851514c705ef61a9afafe",
+  "compositions/components/headline-slam.html": "b16ac28b01bf7f352d6a3f267838253de85794cd9bedd8065b48d7675e9295cd",
+  "compositions/components/logo-brand-close.html": "afd249a6bf34702f71a9bf4464adbe8f2dd3a768f9729701ee4a57f205991089",
+  "compositions/components/mk-emphasis-type.html": "00c2b65823ed00fb1ca37218c688b9d6d4a8683e9f44c6beb5e5475bc8bff870",
+  "compositions/components/mk-usage-arc.html": "dbe839b190f764231fbfbbeb64de605eabce8d2c5574b3c6550233f061b17085",
   "compositions/components/tracing-beam.html": "6700d9db125a62d6628e93fcd35bb0d9a4d68cf6cb7dd2f1d20a9f895ed98ff6",
   "compositions/components/tracking-in.html": "23d477361fd4b3bbe8111cb9616e5936f1c420a4762adf4855b9741425c0b091",
-  "compositions/components/typed-prompt.html": "ea5562adebc554cd363b4b4bf5b91dcf7b1fc2c73c634cb727e8a7dc149f3723"
+  "compositions/components/typed-prompt.html": "ea5562adebc554cd363b4b4bf5b91dcf7b1fc2c73c634cb727e8a7dc149f3723",
+  "compositions/components/whiteboard-ink.html": "5ee29dbcb1fb998e226717149d414fd7176809e2f5cc04c5d73112f7ce60757e",
+  "compositions/mk-specs-list.html": "a6c68fd7cdec5b30d043ffe89562149d3e54806bf045cc867bd068059d979fe8"
 }

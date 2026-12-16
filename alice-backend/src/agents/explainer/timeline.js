@@ -20,6 +20,7 @@ import { resolveStyle, fontFaceCss } from './styles.js';
 import { resolveFx, transitionTweens as fxTransition, transitionLayer, TRANSITION_CSS, overlayLayer } from './effects.js';
 import { NATIVE } from './catalog.js';
 import { worldOf, worldLayer, hostRings, logoBug, HOST_AREA, HOST_CIRCLE } from './continuity.js';
+import { visualKind, visualOf, isFullBleed } from './visuals/registry.js';
 
 export const W = 1920;
 export const H = 1080;
@@ -45,6 +46,7 @@ export const SAFE_AREAS = {
 };
 /** The graphics area a scene is mounted at (the circle host leaves more room than the panel). */
 export function safeArea(scene, plan) {
+  if (isFullBleed(scene)) return { x: 0, y: 0, width: W, height: H }; // generated footage: overlay over the whole frame
   if (scene.type === 'presenter' && plan?.presenter?.frame === 'circle') return HOST_AREA;
   return SAFE_AREAS[scene.type] ?? SAFE_AREAS.narrated;
 }
@@ -233,6 +235,14 @@ export function buildIndexHtml(plan, assets, { musicFile, portraitFile, worldFil
     const held = i < plan.scenes.length - 1 ? r2(slot.duration + T) : slot.duration;
     parts.push(backgroundHtml(i, scene, slot, a, held));
     if (a.imageFile) tweens.push(`tl.fromTo("#kb-${i}", { scale: 1.0 }, { scale: 1.08, duration: ${held}, ease: "none" }, ${slot.start});`);
+    // Root-timeline media of the scene's visual kind (generated footage + its ambience).
+    const kind = visualKind(visualOf(scene).kind);
+    if (kind?.rootLayer) {
+      // Fades out over a non-footage next scene; under the next shot's fade-in it just holds.
+      const fadeOut = i < plan.scenes.length - 1 && !isFullBleed(plan.scenes[i + 1]) ? T : 0;
+      const layer = kind.rootLayer(i, visualOf(scene).spec, a.visual, slot, held, i ? T : 0.4, fadeOut);
+      if (layer.html) { parts.push(layer.html); tweens.push(...layer.tweens); }
+    }
     if (i > 0) {
       const layer = transitionLayer(resolveFx(scene.effects).transition ?? st.transition.type, i, slot.start, T);
       if (layer) parts.push(layer);
@@ -309,6 +319,9 @@ ${overlay.css}
   .kb { position: absolute; inset: 0; }
   .kb img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(6px) saturate(0.85); transform: scale(1.04); }
   .shade { position: absolute; inset: 0; background: ${shade}; }
+  .gen { position: absolute; inset: 0; overflow: hidden; background: #000; }
+  .gen img, video.gen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .gen.gen-l { left: 0; right: auto; width: 50%; } .gen.gen-r { left: 50%; right: auto; width: 50%; }
   .presenter { position: absolute; right: ${PRESENTER_BOX.right}px; top: ${PRESENTER_BOX.top}px; width: ${PRESENTER_BOX.width}px; height: ${PRESENTER_BOX.height}px;
     object-fit: cover; border-radius: ${st.panel.radius}px; box-shadow: ${st.panel.shadow}; border: ${panelBorder(st)}; }
 ${rings.css}
@@ -323,7 +336,7 @@ ${bug.css}
   .pph-tag { font-weight: 800; letter-spacing: 0.2em; margin-bottom: 8px; color: #c9d1e3; }
   .pph-label { margin-top: 22px; font-size: 24px; text-align: center; max-width: 820px; line-height: 1.35; letter-spacing: 0.02em; }
   .caption { position: absolute; left: 0; right: 0; bottom: ${CAPTION_BAND.bottom}px; display: flex; justify-content: center; }
-  .caption span { background: ${cap.bg}; color: ${cap.color}; font-size: 44px; font-weight: ${cap.weight}; padding: 12px 28px; border-radius: ${cap.radius}px; text-transform: ${cap.transform}; border: ${cap.border}; }
+  .caption span { background: ${cap.bg}; color: ${cap.color}; font-size: ${cap.size ?? 44}px;${cap.shadow ? ` text-shadow: ${cap.shadow};` : ''} font-weight: ${cap.weight}; padding: 12px 28px; border-radius: ${cap.radius}px; text-transform: ${cap.transform}; border: ${cap.border}; }
 </style>
 </head>
 <body>

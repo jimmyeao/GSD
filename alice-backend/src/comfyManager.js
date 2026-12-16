@@ -292,6 +292,16 @@ function waitForReady() {
 }
 
 /**
+ * Heartbeat for a long holder (a render's GPU window running many jobs back
+ * to back): keeps its lease fresh so the watchdog below doesn't take it for a
+ * leaked one. Without it a 6-shot film render lost its last clip — the
+ * watchdog shut ComfyUI down in the gap between two prompts (conv-226).
+ */
+export function touchComfyLease() {
+  if (activeJobs > 0) lastEnsureAt = Date.now();
+}
+
+/**
  * Ensure ComfyUI is running. Launches it if needed.
  * Safe to call from multiple concurrent requests — coalesces into one launch.
  * Pauses the idle timer — call freeComfyMemory() after the job to restart it.

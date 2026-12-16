@@ -21,6 +21,7 @@ import { STYLES } from './styles.js';
 import { normalizeEffects } from './effectsReview.js';
 import { normalizeVisual, availableVisualKinds, plannerHints, visualOf, isLayoutScene, DEFAULT_VISUAL } from './visuals/index.js';
 import { AMBIENTS } from './continuity.js';
+import { filmEffects } from './film.js';
 
 const SHORTLIST = 8;
 const MAX_BLENDER = 2;   // GPU minutes each
@@ -125,6 +126,7 @@ export function applyDirection(raw, plan, menu, { creative = false, available = 
   plan.scenes.forEach((s, i) => {
     const v = rs[i]?.visual;
     if (!v || typeof v !== 'object' || i === 0 || i === last || s.media) return;
+    if (plan.format === 'film' && visualOf(s).kind === 'generated' && v.kind !== 'generated') return; // a film's shots stay footage
     if (v.kind === visualOf(s).kind && JSON.stringify(v.spec ?? {}) === JSON.stringify(visualOf(s).spec ?? {})) return;
     const next = normalizeVisual(v, s, { available });
     if (next.rejected) return;
@@ -152,6 +154,7 @@ export function applyDirection(raw, plan, menu, { creative = false, available = 
   });
   plan.scenes.forEach((s, i) => { s.effects = fx.scenes[i]; });
   plan.effects = { overlay: fx.overlay };
+  filmEffects(plan); // a film keeps its soft dissolves
 
   // 3. World + motif.
   const w = raw?.world ?? {};

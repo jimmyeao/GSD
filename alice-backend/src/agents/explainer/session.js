@@ -103,12 +103,20 @@ export function adoptLegacyProject(convId, legacyDirName) {
   return state;
 }
 
-/** Rough full-render time with lip-synced presenter clips (~3.5 GPU min per second of speech, LEAD+TAIL padded). */
-export function presenterMinutes(plan) {
+// GPU minutes per generated-footage shot (LTX I2V: 150 s for a 6.4 s 1080p clip on the Spark, 2026-12-11) — still included.
+export const FOOTAGE_MINUTES = 3;
+
+/**
+ * Rough full-render time: lip-synced presenter clips (~3.5 GPU min per second
+ * of speech, LEAD+TAIL padded) plus generated-footage shots.
+ */
+export function renderMinutes(plan) {
   const secs = plan.scenes.filter(s => s.type === 'presenter').reduce((t, s) => t + (s.speech ?? '').split(/\s+/).filter(Boolean).length / 2.5 + 1, 0);
-  const mins = Math.round((secs * 3.5 + 10) / 5) * 5;
+  const shots = plan.scenes.reduce((n, s) => n + (s.visual?.kind === 'generated' ? (s.visual.spec?.split ? 2 : 1) : 0), 0);
+  const mins = Math.round((secs * 3.5 + shots * FOOTAGE_MINUTES + 10) / 5) * 5;
   return mins >= 90 ? `about ${Math.round(mins / 30) / 2} hours` : `about ${mins} minutes`;
 }
+export const presenterMinutes = renderMinutes;
 
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ').trim() || '—';
 
@@ -121,6 +129,8 @@ export function storyboardMarkdown(plan, slots, ctx) {
     const graphics = v.kind === 'three' ? `🧊 3D ${v.spec.template.replace(/-/g, ' ')}${v.spec.items ? `: ${v.spec.items.join(' · ')}` : ''}`
       : v.kind === 'blender' ? `🎬 Blender ${v.spec.template.replace(/-/g, ' ')}${v.spec.text ? `: ${v.spec.text.replace(/\*/g, '')}` : ''} (rendered in the full video)`
       : v.kind === 'stock' ? `🎞 stock footage: ${v.spec.query}`
+      : v.kind === 'generated' && v.spec.split ? `🎬 split screen: left (${v.spec.grade}) ${v.spec.shot} │ right (${v.spec.split.grade}) ${v.spec.split.shot}`
+      : v.kind === 'generated' ? `🎬 generated shot${v.spec.grade !== 'none' ? ` (${v.spec.grade})` : ''}: ${v.spec.shot}`
       : v.kind === 'diagram' ? `diagram (${v.spec.layout}): ${(v.spec.nodes ?? []).map(n => n.label).join(' → ')}`
       : s.media ? (ctx.images?.find(i => i.id === s.media)?.kind === 'video' ? `🎬 site demo footage: ${mediaName(s.media)}` : `🖼 ${String(mediaName(s.media)).startsWith('site: ') ? 'from the website' : 'your image'}: ${String(mediaName(s.media)).replace(/^site: /, '')}`)
       : s.type === 'title' || s.type === 'outro' ? `${s.type} card`
@@ -134,6 +144,7 @@ export function storyboardMarkdown(plan, slots, ctx) {
     `### Storyboard — ${plan.title}`,
     `~${Math.round(total)}s · ${plan.scenes.length} scenes · style **${STYLES[plan.style]?.label ?? plan.style}** (${STYLES[plan.style]?.description ?? ''}) · accent ${plan.palette.accent}`,
     `_Styles: ${STYLE_IDS.map(id => STYLES[id].label).join(', ')} — say e.g. "make it Editorial" to switch._`,
+    ...(plan.format === 'film' && plan.cast ? [`**Film:** generated footage throughout (full render ${renderMinutes(plan)}) · cast: ${plan.cast.description}${plan.look ? ` · look: ${plan.look}` : ''}`] : []),
     plan.presenter ? `**Presenter:** ${plan.presenter.description} (${plan.presenter.gender ?? 'female'} voice; ${plan.presenter.mode === 'always' ? 'on every speaking scene' : `${plan.scenes.filter(s => s.type === 'presenter').length} lip-synced scene(s)`}, full render ${presenterMinutes(plan)})` : '**Presenter:** none (voiceover only)',
     ...(plan.removedClaims?.length ? [`⚠ Removed claims not found in the brief or website: ${plan.removedClaims.map(c => `"${c}"`).join(', ')} — tell me if any of them are real and I'll put them back.`] : []),
     `**World:** ${plan.world?.prompt ? `one backdrop for the whole video — ${plan.world.prompt}` : `the style's own backdrop (${plan.world?.ambient ?? 'gradient'})`}${plan.direction?.motif ? ` · **Motif:** ${plan.direction.motif}` : ''}`,
@@ -309,7 +320,9 @@ export async function handleExplainerTurn({ convId, message, images = [], opts }
       state.stage = 'rendering';
       save(dir, state);
       const withPresenter = state.plan.scenes.some(s => s.type === 'presenter');
-      ui.say(`Approved — rendering the full video now (${withPresenter ? `lip-synced presenter clips take ~3-4 min per second of speech, so allow ${presenterMinutes(state.plan)}` : 'about 4-6 minutes'}).\n\n`);
+      const shots = state.plan.scenes.filter(s => s.visual?.kind === 'generated').length;
+      const why = [withPresenter && 'lip-synced presenter clips take ~3-4 min per second of speech', shots && `${shots} generated shot(s) take ~${FOOTAGE_MINUTES} min each`].filter(Boolean).join(' and ');
+      ui.say(`Approved — rendering the full video now (${why ? `${why}, so allow ${renderMinutes(state.plan)}` : 'about 4-6 minutes'}).\n\n`);
       try {
         const out = await produceVideo(dir, structuredClone(state.plan), state.ctx, {
           voice: state.opts.voice, seed: state.seed, creative: state.opts.creative,
@@ -380,7 +393,11 @@ function studioLine(projectId, ui) {
 }
 
 export async function showStoryboard(dir, state, ui, progress) {
-  const anim = await makeAnimatic(dir, state.plan, state.ctx, { voice: state.opts.voice, portraitFile: state.portraitFile, pick: picker(state.assetBin, state.plan, dir) }, progress);
+  const anim = await makeAnimatic(dir, state.plan, state.ctx, {
+    voice: state.opts.voice, portraitFile: state.portraitFile, pick: picker(state.assetBin, state.plan, dir),
+    seed: state.seed, userId: ui.userId, convId: Number(dir.split('conv-').pop()) || undefined,
+  }, progress);
+  if (anim.portraitFile && !state.portraitFile) state.portraitFile = anim.portraitFile; // the film's cast portrait
   recordUsed(state.assetBin ??= {}, state.plan, anim.assets, { voice: anim.voice, engine: anim.engine });
   state.stage = 'storyboard';
   state.slots = anim.slots; // scene markers for the Studio page player

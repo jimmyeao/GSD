@@ -226,12 +226,27 @@ function cta(id, s, ctx) {
   #${id}-h { margin: 0; ${headCss(st, narrow ? 64 : 104)} max-width: ${ctx.canvas.width - (narrow ? 0 : 80)}px; }
   #${id}-btn { margin-top: ${narrow ? 40 : 56}px; padding: ${narrow ? '20px 44px' : '26px 64px'}; border-radius: ${btnRadius}; background: ${st.palette.accent};${rough ? ` border: 3px solid ${st.palette.text};` : ''} color: ${st.palette.onAccent}; font-size: ${narrow ? 36 : 46}px; font-weight: 800; font-family: "${st.font.display}", sans-serif; text-transform: ${st.font.headCase}; transform-origin: ${narrow ? 'left center' : 'center'};${st.marker === 'glow' ? ` box-shadow: 0 0 40px ${st.palette.accent};` : ''}${st.card.radius === 0 && !rough ? ' box-shadow: 8px 8px 0 #000000;' : ''} }
   #${id}-sub { margin-top: ${narrow ? 22 : 30}px; font-size: ${narrow ? 30 : 38}px; color: ${st.palette.muted}; }`;
+  if (st.quiet) return quietCta(id, s, ctx, button, narrow);
   const body = `<div id="${id}-box">${logoHtml(id, ctx, narrow)}<h1 id="${id}-h">${esc(s.headline)}</h1><div id="${id}-btn">${esc(button)}</div>${s.bullets[1] ? `<div id="${id}-sub">${esc(s.bullets[1])}</div>` : ''}</div>`;
   const script = `${logoTween(id, ctx)}
 ${entrance(st, `#${id}-h`, 0.2, { distance: 40 })}
   tl.fromTo("#${id}-btn", { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "${st.motion.emph}" }, 0.8);
   tl.fromTo("#${id}-btn", { scale: 1 }, { scale: 1.05, duration: 0.5, ease: "sine.inOut", yoyo: true, repeat: 3 }, 1.6);
 ${s.bullets[1] ? `  tl.fromTo("#${id}-sub", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 1.2);` : ''}`;
+  return shell(id, ctx.canvas, css, body, script, st);
+}
+
+/** End card for quiet (cinema) styles: logo, line, the URL as plain text — no button, no pulse. */
+function quietCta(id, s, ctx, button, narrow) {
+  const st = ctx.style;
+  const css = `
+  #${id}-box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #${id}-h { margin: 0; ${headCss(st, narrow ? 60 : 92)} max-width: ${ctx.canvas.width - 80}px; }
+  #${id}-url { margin-top: 34px; font-size: ${narrow ? 30 : 36}px; font-weight: 500; letter-spacing: 0.08em; color: ${st.palette.muted}; }`;
+  const body = `<div id="${id}-box">${logoHtml(id, ctx, narrow)}<h1 id="${id}-h">${esc(s.headline)}</h1><div id="${id}-url">${esc(button)}</div></div>`;
+  const script = `${logoTween(id, ctx)}
+${entrance(st, `#${id}-h`, 0.3, { distance: 20 })}
+  tl.fromTo("#${id}-url", { opacity: 0 }, { opacity: 1, duration: 1.0, ease: "power1.out" }, 1.1);`;
   return shell(id, ctx.canvas, css, body, script, st);
 }
 

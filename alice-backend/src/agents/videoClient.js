@@ -306,7 +306,7 @@ function buildH3Workflow(prompt, { firstFrameName, lastFrameName, firstFrameCrop
   const imageToVideoInputs = { clip: ['2', 0], vae: ['3', 0], prompt, width, height, length };
   const nodes = {
     // ── Model loading ───────────────────────────────────────────
-    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'minimax_h3_fl2va_pruned_int8_convrot.safetensors', weight_dtype: 'default' } },
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: H3_FL2VA_UNET, weight_dtype: 'default' } },
     '2': { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', type: 'minimax', device: 'default' } },
     '3': { class_type: 'VAELoader', inputs: { vae_name: 'minimax_h3_video_vae_fp16.safetensors' } },
     '4': { class_type: 'VAELoader', inputs: { vae_name: 'minimax_h3_audio_vae_fp32.safetensors' } },
@@ -402,7 +402,7 @@ function buildH3ReferenceWorkflow(prompt, { refImageNames = [], refAudioNames = 
   };
   const nodes = {
     // ── Model loading ───────────────────────────────────────────
-    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'minimax_h3_ref2va_pruned_int8_convrot.safetensors', weight_dtype: 'default' } },
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: H3_REF2VA_UNET, weight_dtype: 'default' } },
     '2': { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', type: 'minimax', device: 'default' } },
     '3': { class_type: 'VAELoader', inputs: { vae_name: 'minimax_h3_video_vae_fp16.safetensors' } },
     '4': { class_type: 'VAELoader', inputs: { vae_name: 'minimax_h3_audio_vae_fp32.safetensors' } },
@@ -479,6 +479,11 @@ export function composeRef2VAPrompt(userPrompt, refs) {
 // audio_cfg, since 2.5's AV latent is jointly denoised, same idea as
 // MiniMax H3) replaces the old single-value CFGGuider.
 const LTX25_UNET = 'ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors';
+// MiniMax H3 diffusion models (first/last-frame + reference modes).
+const H3_FL2VA_UNET = 'minimax_h3_fl2va_pruned_int8_convrot.safetensors';
+const H3_REF2VA_UNET = 'minimax_h3_ref2va_pruned_int8_convrot.safetensors';
+/** Model files each VideoAgent engine loads — read by services/mediaModels.js for the UI. */
+export const VIDEO_MODEL_FILES = { h3: H3_FL2VA_UNET, ltx: LTX25_UNET };
 const LTX25_CLIP = 'gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors';
 const LTX25_VIDEO_VAE = 'ltx-2.5-video-vae-bf16.safetensors';
 const LTX25_AUDIO_VAE = 'ltx-2.5-audio-vae-bf16.safetensors';

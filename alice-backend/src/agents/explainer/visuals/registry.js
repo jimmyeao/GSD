@@ -26,11 +26,16 @@
  *     plannerHint: string                         one line for the planner prompt
  *     validate(spec, scene): { spec } | { error } untrusted LLM spec → clean spec
  *     prepare?(ctx): Promise<object|void>         makes assets; result merged into assets[i].visual
- *                    ctx: { dir, index, scene, spec, asset, images, phase, plan, duration, ensureGpu, onProgress }
+ *                    ctx: { dir, index, scene, spec, asset, images, phase, plan, duration, ensureGpu, onProgress,
+ *                           stage ('storyboard' | 'render'), portraitFile, seed }
  *                    ensureGpu(): call right before real GPU work in the gpu phase — the
  *                    pipeline pauses the LLM and frees ComfyUI's models for it
  *                    (duration: the scene's length in seconds when known — the full render)
  *     build(compId, scene, spec, info): string    scene sub-composition HTML
+ *     fullBleed?:  boolean                        mounted over the whole frame (not a safe area)
+ *     rootLayer?(i, spec, asset, slot, held, fadeIn): { html, tweens }
+ *                    media placed on the ROOT timeline under the scene's graphics
+ *                    (HyperFrames mixes audio from root media only)
  *   }
  * build() gets the same `info` as the layout library (style, palette, font,
  * duration, words, media*, logoFile, canvas…) plus `visualAsset` — whatever
@@ -101,6 +106,9 @@ export function visualOf(scene) {
   return v && KINDS.has(v.kind) ? v : layoutVisual();
 }
 
+/** Does this scene's visual cover the whole frame (generated footage)? */
+export const isFullBleed = (scene) => !!KINDS.get(visualOf(scene).kind)?.fullBleed;
+
 export const isLayoutScene = (scene) => visualOf(scene).kind === DEFAULT_VISUAL;
 
 /** Give every scene of a pre-visual-kinds plan an explicit visual. Mutates and returns plan. */
@@ -143,7 +151,7 @@ export function buildSceneHtml(compId, scene, info, { onWarning = () => {} } = {
  * demotes that scene to "layout" (plan is mutated) and becomes a warning.
  * @returns {Promise<string[]>} warnings
  */
-export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [], durations = [], ensureGpu = async () => {} } = {}) {
+export async function runVisualPhase(phase, dir, plan, assets, { onProgress = () => {}, images = [], durations = [], ensureGpu = async () => {}, stage = 'render', portraitFile = null, seed } = {}) {
   const warnings = [];
   for (const [i, scene] of plan.scenes.entries()) {
     const v = visualOf(scene);
@@ -151,7 +159,7 @@ export async function runVisualPhase(phase, dir, plan, assets, { onProgress = ()
     if (!def.phases.includes(phase) || !def.prepare) continue;
     onProgress(`Scene ${i + 1}: preparing ${def.label}…`);
     try {
-      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, plan, duration: durations[i], ensureGpu, onProgress });
+      const out = await def.prepare({ dir, index: i, scene, spec: v.spec, asset: assets[i], images, phase, plan, duration: durations[i], ensureGpu, onProgress, stage, portraitFile, seed });
       if (out) assets[i].visual = { ...(assets[i].visual ?? {}), ...out };
     } catch (err) {
       warnings.push(`scene ${i + 1}: ${def.label} failed (${err.message}) — standard layout used`);

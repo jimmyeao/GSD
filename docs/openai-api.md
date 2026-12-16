@@ -34,7 +34,9 @@ to `https://<your-alice-host>/api/v1`.
     { "id": "alice-vision", "object": "model", "owned_by": "alice" },
     { "id": "alice-image-auto", "object": "model", "owned_by": "alice" },
     { "id": "alice-image-flux2", "object": "model", "owned_by": "alice" },
-    { "id": "alice-image-krea2", "object": "model", "owned_by": "alice" }
+    { "id": "alice-image-krea2", "object": "model", "owned_by": "alice" },
+    { "id": "alice-assistant", "object": "model", "owned_by": "alice" },
+    { "id": "alice-tts", "object": "model", "owned_by": "alice" }
   ]
 }
 ```
@@ -121,12 +123,69 @@ automatically afterward. See `ARCHITECTURE.md`'s "ComfyUI mode switching"
 section in the AliceBuilder repo for the full mechanism. Don't call this
 endpoint in a tight loop expecting concurrent chat availability.
 
+## `alice-assistant` (voice model for Home Assistant)
+
+`model: "alice-assistant"` on `/v1/chat/completions` is not a plain proxy: it
+routes the turn to Alice's agents (web lookups for weather/news/search, or
+general chat), strips the answer to plain speech (no markdown/links), and
+streams it back **one sentence per SSE chunk** so a TTS engine can start
+speaking early. It is stateless (the client resends history) and capped at 3
+concurrent turns / 60 s.
+
+When the client sends `tools` (Home Assistant's "Control Home Assistant"), HA's
+tool calls are returned to HA to execute; Alice runs only her own read-only web
+tools. Device commands that Alice forwards herself go to Home Assistant's Assist
+API (`HomeAssistantAgent`). Locks/alarms/garage need a spoken "yes", and no
+device is controlled right after reading web content.
+
+Env (`alice-backend/.env`, secrets — never commit): `HA_TOKEN` (long-lived
+access token; required for forwarding), `HA_URL`, `HA_ASSIST_AGENT`,
+`HA_LANGUAGE`, optional `HA_ALLOWED_USERS` (comma-separated emails/usernames;
+unset = any signed-in user) and `ALICE_VOICE_USER_EMAIL` (memory facts).
+
+## `POST /v1/audio/speech`
+
+OpenAI-shaped text-to-speech, spoken in Alice's **Jarvis voice** (VoxCPM2 voice
+clone running on the GB10, reference clip `bm_jarvis`).
+
+```bash
+curl $HOST/v1/audio/speech \
+  -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  -d '{"model":"alice-tts","input":"Good evening. All systems are online.","response_format":"wav"}' \
+  -o narration.wav
+```
+
+| field | type | default | notes |
+|---|---|---|---|
+| `input` | string | required | max 4000 characters; markdown/URLs are cleaned and Alice's pronunciation lexicon is applied |
+| `model` | `"alice-tts"` | `"alice-tts"` | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` are accepted as aliases so stock clients work |
+| `response_format` | `"wav"` \| `"mp3"` | `"wav"` | `mp3` is **streamed** in pieces as they render (first audio in ~1 s); `wav` is returned whole when finished |
+| `speed` | number | 1.0 | |
+| `voice` | string | ignored | there is one voice; clients may send anything |
+
+Notes for narration:
+
+- Rendering runs at about 0.45× real time (a 60 s narration takes ~30 s), one
+  request at a time on the GPU. Long inputs: split into <4000-character chunks,
+  call sequentially and join the audio. For anything that may exceed
+  Cloudflare's ~100 s limit use `mp3` (streamed, so the connection stays
+  active) or call over a direct/Tailscale path.
+- The same piece-level cache is used for repeated phrases, so identical lines
+  re-render instantly.
+- If the VoxCPM service is down the endpoint **silently falls back to the
+  Piper Jarvis voice** (lower quality, 22.05 kHz audio). A 22.05 kHz file
+  means the clone didn't run — check `systemctl --user status voxcpm-tts`.
+- The text is never logged.
+- Home Assistant uses this via the HACS "OpenAI TTS" integration (provider
+  Custom, endpoint `http://<alice-host>:5000/v1/audio/speech`, model
+  `alice-tts`, format mp3, "Stream the audio" and "Sentence streaming" on).
+
 ## Not implemented
 
 - `/v1/completions` (legacy non-chat completions)
 - `/v1/embeddings`
-- `/v1/audio/*` (Alice has its own `/tts` route, not OpenAI-shaped; for
-  music and sound effects use [`/agent/music` / `/agent/sfx`](agent-api.md))
+- `/v1/audio/transcriptions` and `/v1/audio/translations` (no speech-to-text);
+  for music and sound effects use [`/agent/music` / `/agent/sfx`](agent-api.md)
 - Video generation has no OpenAI standard endpoint to mirror — use
   [`/agent/video`](agent-api.md) directly.
 

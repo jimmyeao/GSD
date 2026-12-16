@@ -13,7 +13,7 @@ export const AGENTS = [
     description: 'Email + calendar assistant. Can read, draft, reply, schedule — mutations always ask you to approve.',
     example: 'Reply to the latest email from Sarah confirming Thursday at 10am.',
     icon: '✉',
-    model: 'Laguna (Mail)',
+    model: '…', slot: 'mail',
   },
   {
     id: 'WebAgent',
@@ -21,7 +21,7 @@ export const AGENTS = [
     description: 'Looks things up on the internet — weather, news, web search, and reading articles. Read-only.',
     example: "What's the weather in London today, and what are the top headlines?",
     icon: '🌐',
-    model: 'Laguna (Mail)',
+    model: '…', slot: 'mail',
   },
   {
     id: 'HomeAssistantAgent',
@@ -37,7 +37,7 @@ export const AGENTS = [
     description: 'Summarises alerts and suggests first-response actions.',
     example: 'Summarise these Zabbix alerts and flag anything critical.',
     icon: '🚨',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'AnalystAgent',
@@ -45,7 +45,7 @@ export const AGENTS = [
     description: 'Analyses structured data, logs, and metrics to extract insight.',
     example: 'Analyse this CSV of login attempts and highlight anomalies.',
     icon: '📊',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'ArchitectAgent',
@@ -53,7 +53,7 @@ export const AGENTS = [
     description: 'Designs system architectures and evaluates trade-offs.',
     example: 'Design a highly-available file share for 200 Windows clients.',
     icon: '🏛',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'AssistantAgent',
@@ -61,7 +61,7 @@ export const AGENTS = [
     description: 'General-purpose conversational assistant for everyday questions.',
     example: 'Explain the difference between SCCM and Intune in plain English.',
     icon: '💬',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'ClientBriefAgent',
@@ -69,7 +69,7 @@ export const AGENTS = [
     description: 'Turns raw notes into polished client-facing briefs.',
     example: 'Write a one-page brief for a 50-seat Intune migration.',
     icon: '📋',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'CoderAgent',
@@ -77,7 +77,7 @@ export const AGENTS = [
     description: 'Writes, debugs, and refactors production code in any language.',
     example: 'Write a Python script to parse Intune CSV exports.',
     icon: '💻',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'DemoAgent',
@@ -85,7 +85,7 @@ export const AGENTS = [
     description: 'Builds runnable demo scenarios and walk-through scripts.',
     example: 'Create a demo showing Autopilot enrolment end to end.',
     icon: '🎬',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'DeployAgent',
@@ -93,7 +93,7 @@ export const AGENTS = [
     description: 'Produces deployment plans, runbooks, and rollout checklists.',
     example: 'Draft a deployment plan for Defender for Endpoint.',
     icon: '🚀',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'DiagramAgent',
@@ -101,7 +101,7 @@ export const AGENTS = [
     description: 'Generates Mermaid diagrams for architecture and flows.',
     example: 'Diagram the Alice request flow from browser to model.',
     icon: '📐',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'DocAgent',
@@ -109,7 +109,7 @@ export const AGENTS = [
     description: 'Writes clear technical documentation and how-to guides.',
     example: 'Document how to rotate the Alice admin password.',
     icon: '📝',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'GitAgent',
@@ -117,7 +117,7 @@ export const AGENTS = [
     description: 'Helps with Git workflows, commits, merges, and history.',
     example: 'Write a commit message for these staged changes.',
     icon: '🌿',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'HealthAgent',
@@ -125,7 +125,7 @@ export const AGENTS = [
     description: 'Reports on service health and interprets diagnostics.',
     example: 'Interpret this systemctl status output for alice-web.',
     icon: '🩺',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'ImageAgent',
@@ -133,7 +133,7 @@ export const AGENTS = [
     description: 'Generates images via a local ComfyUI pipeline.',
     example: 'Generate a dark, minimal hero image for a proposal deck.',
     icon: '🖼',
-    model: 'ComfyUI',
+    model: 'ComfyUI', slot: 'comfyui',
   },
   {
     id: 'InfraAgent',
@@ -141,7 +141,7 @@ export const AGENTS = [
     description: 'Plans and scripts infrastructure changes for Windows and Linux.',
     example: 'Script the provisioning of a new Hyper-V VM from a template.',
     icon: '🏗',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'LogWatchAgent',
@@ -149,7 +149,7 @@ export const AGENTS = [
     description: 'Watches log streams for errors and surfaces likely causes.',
     example: 'Scan these nginx error logs for the last hour and summarise.',
     icon: '🔍',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'ProposalAgent',
@@ -157,7 +157,7 @@ export const AGENTS = [
     description: 'Drafts client-ready proposals with scope, cost, and risk.',
     example: 'Draft a proposal for a 100-seat Windows 11 refresh.',
     icon: '📄',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'ResearchAgent',
@@ -165,7 +165,7 @@ export const AGENTS = [
     description: 'Deep-dives into technical topics and cites sources.',
     example: 'Research best practices for Entra ID Conditional Access.',
     icon: '🔬',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'ReviewAgent',
@@ -173,7 +173,7 @@ export const AGENTS = [
     description: 'Reviews code for bugs, style, and security issues.',
     example: 'Review this PowerShell script for unsafe parameter handling.',
     icon: '🔎',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'SlideAgent',
@@ -181,7 +181,7 @@ export const AGENTS = [
     description: 'Generates downloadable PowerPoint presentations.',
     example: 'Build a five-slide intro deck for a Alice client demo.',
     icon: '📊',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'TestAgent',
@@ -189,7 +189,7 @@ export const AGENTS = [
     description: 'Writes unit and integration tests for existing code.',
     example: 'Write pytest tests for this Alice auth helper.',
     icon: '🧪',
-    model: 'Laguna (Coder)',
+    model: '…', slot: 'coder',
   },
   {
     id: 'VideoAgent',
@@ -197,7 +197,7 @@ export const AGENTS = [
     description: 'Generates 1080p AI videos. Pick MiniMax H3 (slower, higher fidelity) or LTX-2.5 (faster) and a mode: image-to-video, first/last-frame, or (H3 only) character/style references.',
     example: 'A time-lapse of a modern office building from dawn to dusk, clouds moving across the sky.',
     icon: '🎬',
-    model: 'ComfyUI',
+    model: 'ComfyUI', slot: 'comfyui',
   },
   {
     id: 'VideoScriptAgent',
@@ -205,7 +205,7 @@ export const AGENTS = [
     description: 'Writes scripts and shot lists for short technical videos.',
     example: 'Write a 90-second video script explaining Alice.',
     icon: '🎥',
-    model: 'Laguna (General)',
+    model: '…', slot: 'general',
   },
   {
     id: 'MusicAgent',
@@ -213,7 +213,7 @@ export const AGENTS = [
     description: 'Generates music tracks with ACE-Step, for pairing with Alice-generated videos. Instrumental by default; set a duration and optionally add lyrics.',
     example: 'Ambient, calm piano, cinematic swell, 80 BPM, instrumental.',
     icon: '🎵',
-    model: 'ComfyUI',
+    model: 'ComfyUI', slot: 'comfyui',
   },
   {
     id: 'ExplainerAgent',
@@ -221,7 +221,7 @@ export const AGENTS = [
     description: 'Turns a product or topic brief into a finished explainer or promo video: planned scenes, voiceover, an on-camera presenter, background images, music, captions and motion graphics. Takes 10-25 minutes.',
     example: 'Explainer for PulseBoard, an analytics dashboard for small e-commerce teams: connects to Shopify and Stripe in two clicks, replaces weekly spreadsheet reporting, beta teams cut reporting time by 87%. Free 14-day trial.',
     icon: '🎞️',
-    model: 'ComfyUI',
+    model: 'ComfyUI', slot: 'comfyui',
   },
   {
     id: 'SfxAgent',
@@ -229,14 +229,75 @@ export const AGENTS = [
     description: 'Generates sound effects, ambience and one-shots with Stable Audio 3. Describe the source, material and space; set a duration (impacts 1-3s, ambience 6-15s+).',
     example: 'Glass bottle shattering on a concrete floor, close-up, sharp impact then tinkling shards.',
     icon: '🔊',
-    model: 'ComfyUI',
+    model: 'ComfyUI', slot: 'comfyui',
   },
 ];
 
-export const MODEL_BADGE_CLASS = {
-  'Laguna (Coder)': 'badge-coder',
-  'Laguna (General)': 'badge-general',
-  'Laguna (Mail)': 'badge-mail',
-  'ComfyUI': 'badge-image',
-  'Auto': 'badge-auto',
+// Badge colour follows the agent's model slot, not the model's name — the
+// name is whatever the backend reports it's actually running.
+const SLOT_BADGE_CLASS = {
+  coder: 'badge-coder',
+  general: 'badge-general',
+  mail: 'badge-mail',
+  comfyui: 'badge-image',
 };
+
+export function badgeClassFor(agent) {
+  if (agent.isRouter) return 'badge-auto';
+  return SLOT_BADGE_CLASS[agent.slot] || 'badge-general';
+}
+
+/**
+ * Overwrite each agent's `model` (and `slot`) with what the backend says it is
+ * actually using right now (GET /api/agents/models — resolved live through
+ * LiteLLM and vLLM/Ollama). Returns true if anything changed.
+ */
+export function applyAgentModels(agents, reported) {
+  let changed = false;
+  for (const agent of agents) {
+    const r = reported?.[agent.id];
+    if (!r || typeof r.model !== 'string') continue;
+    const title = r.detail || (r.id ? `${r.id}${r.backend ? ` (${r.backend})` : ''}` : '');
+    const options = r.options && typeof r.options === 'object' ? r.options : null;
+    const before = JSON.stringify([agent.model, agent.slot, agent.modelTitle, agent.options ?? null]);
+    agent.model = r.model;
+    if (r.slot) agent.slot = r.slot;
+    agent.modelTitle = title;
+    agent.options = options;
+    if (before !== JSON.stringify([agent.model, agent.slot, agent.modelTitle, agent.options])) changed = true;
+  }
+  return changed;
+}
+
+/**
+ * The model an agent will use for the picker choice the user has made
+ * (Image/Video agents have a model picker; others ignore `choice`).
+ * Returns { model, title }.
+ */
+export function displayModel(agent, choice) {
+  const picked = choice && agent.options?.[choice];
+  if (picked && typeof picked.model === 'string') {
+    return { model: picked.model, title: picked.id ? `${picked.id} (ComfyUI)` : '' };
+  }
+  return { model: agent.model, title: agent.modelTitle || '' };
+}
+
+/**
+ * Rename a model <select>'s options to the models the backend reports, keeping
+ * each option's speed/quality hint, e.g. "LTX-2.5 (faster)". "auto" options
+ * read "Auto (<model it resolves to>)".
+ */
+export function labelPickerOptions(select, options) {
+  if (!select || !options) return;
+  for (const option of Array.from(select.options || [])) {
+    const r = options[option.value];
+    if (!r || typeof r.model !== 'string') continue;
+    if (option.dataset.hint === undefined) {
+      const m = /\(([^)]*)\)\s*$/.exec(option.textContent || '');
+      option.dataset.hint = option.value === 'auto' || !m ? '' : m[1];
+    }
+    const hint = option.dataset.hint;
+    option.textContent = option.value === 'auto' ? `Auto (${r.model})` : `${r.model}${hint ? ` (${hint})` : ''}`;
+    if (r.id) option.title = r.id;
+  }
+}

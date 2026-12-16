@@ -92,7 +92,7 @@ function dropCache(kind, filename) {
  *   { ttsFile, ttsDur, voiceFile?, voiceDur?, clipSeconds?, mediaFile? }
  */
 export async function voicePhase(dir, plan, { voice, images = [], onProgress = () => {}, engine: forced, pick = () => null, style: styleFn = voxcpmStyle, warm: warmFn = voxcpmWarm } = {}) {
-  const chosen = voice || pickVoice(plan.presenter);
+  const chosen = voice || pickVoice(plan.presenter ?? plan.cast);
   // One engine per video (never a mix of voices): VoxCPM2 (local service)
   // when it's reachable and has this voice cloned, else Kokoro.
   const engine = forced ?? ((await voxcpmAvailable(chosen)) ? 'voxcpm' : 'kokoro');

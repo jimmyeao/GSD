@@ -87,6 +87,20 @@ describe('videoQueue batching', () => {
     assert.deepEqual(seen, [false, false]);
     assert.ok(log.length === 0 && q);
   });
+
+  it('keeps a long window\'s ComfyUI lease fresh, and only while it holds one', async () => {
+    let beats = 0;
+    const { q, log } = harness({ touch: () => { beats++; }, heartbeatMs: 2 });
+    await job(q, log, 'cached', { needsComfy: false }).done;
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(beats, 0);
+    const q3 = createVideoQueue({ ensure: async () => {}, free: async () => {}, touch: () => { beats++; }, heartbeatMs: 2 });
+    await q3.run({}, async (gpu) => gpu.comfy(async (e) => { await e(); await new Promise(r => setTimeout(r, 20)); }));
+    const after = beats;
+    assert.ok(after >= 2, `beats ${after}`);
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(beats, after); // stopped with the window
+  });
 });
 
 describe('videoQueue admission, status and cancel', () => {
